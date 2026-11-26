@@ -352,3 +352,16 @@ input[type=range] { accent-color: var(--accent); }
 .cloze { line-height: 1.6; }
 .blank { display: inline-block; min-width: 3.5em; border-bottom: 3px solid var(--accent); margin: 0 2px; line-height: 1.1; }
 .cloze-en { color: var(--muted); margin: -10px 0 20px; font-size: 17px; }
+
+/* ---------- Dictionary ---------- */
+.dict-search { margin: 8px 0 12px; }
+.dict-filter { margin-bottom: 6px; }
+.dict-list li { align-items: flex-start; border-left: 4px solid var(--u); }
+.dict-list .speak { margin-top: 2px; }
+.dict-main { min-width: 0; }
+.dict-meta { font-size: 13px; margin-top: 4px; }
+.st { font-weight: 700; border-radius: 99px; padding: 0 8px; border: 1px solid currentColor; }
+.st-mastered { color: var(--good); }
+.st-learning { color: var(--accent); }
+.st-new { color: var(--muted); }
+.dict-empty { grid-column: 1 / -1; justify-content: center; color: var(--muted); border-left: 1px solid var(--hair) !important; }

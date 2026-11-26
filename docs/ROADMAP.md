@@ -48,6 +48,11 @@
 - **Fill-in-the-blank** exercise for sentences.
 - Content files listed once (index.html); validator checks every unit has an icon.
 
+## v0.9.0 — done (2026-11-26)
+- **Units 41–50** (+60 levels → 300): pets & animals, paperwork, more food, making plans, hobbies, staying healthy, moving house, at work, more travel, storytelling pro.
+- **10 more stories** (50), **538 more recordings** (2,682 clips, 9.8 MB).
+- **Words** page: searchable dictionary with learned / mastered filters. "Weak words" renamed "Practice".
+
 ## Later ideas
 - Speaking practice (microphone).
 - In-app updater — deferred (2026-11-26) until the app is finished. The code repo is private, so updates will need a public releases-only repo or another host; decide then.

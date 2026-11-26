@@ -23,7 +23,9 @@
     ['📏', '#a3e635'], ['💞', '#fb7185'], ['🧹', '#38bdf8'], ['🍳', '#fb923c'], ['🌎', '#34d399'],
     ['🚗', '#f472b6'], ['📱', '#818cf8'], ['💡', '#fbbf24'], ['🤔', '#c084fc'], ['🗣️', '#2dd4bf'],
     ['🎒', '#38bdf8'], ['🔢', '#a3e635'], ['🗺️', '#34d399'], ['👃', '#fb923c'], ['🏛️', '#a78bfa'],
-    ['🏅', '#fbbf24'], ['👗', '#f472b6'], ['⛪', '#818cf8'], ['📢', '#fb7185'], ['🧩', '#2dd4bf']];
+    ['🏅', '#fbbf24'], ['👗', '#f472b6'], ['⛪', '#818cf8'], ['📢', '#fb7185'], ['🧩', '#2dd4bf'],
+    ['🐶', '#fb923c'], ['📋', '#38bdf8'], ['🥞', '#fbbf24'], ['📅', '#34d399'], ['🎸', '#f472b6'],
+    ['🦷', '#2dd4bf'], ['📦', '#a78bfa'], ['👔', '#818cf8'], ['🚆', '#fb7185'], ['🎬', '#c084fc']];
   const unitMeta = (ui) => { const m = UNIT_META[ui % UNIT_META.length]; return { icon: m[0], color: m[1] }; };
   const SMOKE = new URLSearchParams(location.search).get('smoke') === '1';
   if (SMOKE) document.documentElement.classList.add('still'); // hidden test window can't run CSS animations
@@ -873,6 +875,54 @@
       { practice: true, noWords: true, mode: 'story', storyIdx: i, pools: [[]], again: () => openStory(i) });
   }
 
+  // ---------- Dictionary ----------
+  const DICT = LEVELS.filter((l) => l.kind === 'lesson').flatMap((l) => l.items.map((it) => ({
+    it, unit: l.unit, level: l.title, key: stripAccents(`${show(it.es)} ${it.en}`.toLowerCase()),
+  })));
+  const wordStatus = (it) => { const r = state.srs[it.es]; return !r ? 'new' : r.box >= 5 ? 'mastered' : 'learning'; };
+  const STATUS_TEXT = { new: 'Not learned yet', learning: 'Learning', mastered: 'Mastered' };
+  let dictQuery = ''; let dictFilter = null;
+  function renderWords() {
+    quiz = null;
+    setScreen('wordsBtn', renderWords);
+    if (!dictFilter) dictFilter = Object.keys(state.srs).length ? 'learned' : 'all';
+    const counts = { learned: 0, mastered: 0 };
+    for (const d of DICT) { const st = wordStatus(d.it); if (st !== 'new') counts.learned++; if (st === 'mastered') counts.mastered++; }
+    const list = h('ul', { class: 'vocab dict-list', 'aria-label': 'Words' });
+    const status = h('p', { class: 'note', role: 'status' });
+    const draw = () => {
+      const q = stripAccents(dictQuery.trim().toLowerCase());
+      const hits = DICT.filter((d) => {
+        const st = wordStatus(d.it);
+        if (dictFilter === 'learned' && st === 'new') return false;
+        if (dictFilter === 'mastered' && st !== 'mastered') return false;
+        if (dictFilter === 'new' && st !== 'new') return false;
+        return !q || d.key.includes(q);
+      });
+      const shown = hits.slice(0, 150);
+      list.replaceChildren(...shown.map((d) => {
+        const st = wordStatus(d.it); const m = unitMeta(d.unit);
+        return h('li', { style: `--u:${m.color}` }, speakBtn(d.it.es),
+          h('div', { class: 'dict-main' }, h('div', { lang: 'es' }, h('b', {}, show(d.it.es))), h('div', { class: 'en' }, d.it.en),
+            h('div', { class: 'dict-meta' }, h('span', { class: `st st-${st}` }, STATUS_TEXT[st]), h('span', { class: 'note' }, ` · Unit ${d.unit + 1} · ${d.level}`))));
+      }));
+      status.textContent = hits.length > shown.length ? `Showing ${shown.length} of ${hits.length} matches — type more to narrow it down.` : `${hits.length} ${hits.length === 1 ? 'match' : 'matches'}`;
+      if (!hits.length) list.append(h('li', { class: 'dict-empty' }, dictFilter === 'learned' && !counts.learned ? 'No learned words yet — finish a level and they show up here.' : 'No matches. Try a different spelling or the English word.'));
+    };
+    let t = null;
+    const input = h('input', { type: 'search', id: 'dictSearch', class: 'answer-input dict-search', value: dictQuery, placeholder: 'Search in Spanish or English…', autocomplete: 'off', spellcheck: 'false',
+      oninput: (e) => { dictQuery = e.target.value; clearTimeout(t); t = setTimeout(draw, 120); } });
+    const filter = h('fieldset', { class: 'seg dict-filter' }, h('legend', { class: 'sr-only' }, 'Show'),
+      [['all', `All (${DICT.length})`], ['learned', `Learned (${counts.learned})`], ['mastered', `Mastered (${counts.mastered})`], ['new', 'Not learned yet']].map(([v, label]) =>
+        h('label', {}, h('input', { type: 'radio', name: 'dictFilter', value: v, checked: dictFilter === v, onchange: () => { dictFilter = v; draw(); } }), label)));
+    main.replaceChildren(h('div', { class: 'wrap' }, h('div', { class: 'card rise' },
+      h('div', { class: 'page-head' }, h('span', { class: 'unit-ico', 'aria-hidden': 'true' }, '🔎'), h('h1', { style: 'margin:0' }, 'Words')),
+      h('p', { class: 'note' }, 'Every word and phrase in the course. Accents are optional when you search.'),
+      h('label', { for: 'dictSearch', class: 'sr-only' }, 'Search words'), input, filter, status, list)));
+    draw();
+    input.focus();
+  }
+
   // ---------- Achievements ----------
   const done = () => LEVELS.filter((l) => stars(l.id) > 0).length;
   const BADGES = [
@@ -1011,6 +1061,7 @@
     $('#gymBtn').addEventListener('click', leave(renderGym));
     $('#statsBtn').addEventListener('click', leave(renderStatsPage));
     $('#storiesBtn').addEventListener('click', leave(renderStories));
+    $('#wordsBtn').addEventListener('click', leave(renderWords));
     wireSettings();
     if ('speechSynthesis' in window) { speechSynthesis.onvoiceschanged = loadVoices; loadVoices(); }
     renderHome();
@@ -1019,7 +1070,7 @@
   // Test hooks for the automated smoke test only.
   if (new URLSearchParams(location.search).get('smoke') === '1') {
     window.__vamos = {
-      AUDIO, canSay, applyTheme, confettiForTest: () => confetti(), renderQuestionForTest: () => renderQuestion(), LEVELS, BADGES, STORIES, renderStories, openStory, startStoryQuiz, startReview, renderGym, startGym, renderStatsPage, dueItems, get state() { return state; }, get quiz() { return quiz; }, openLevel, startQuiz, renderHome,
+      AUDIO, canSay, applyTheme, renderWords, confettiForTest: () => confetti(), renderQuestionForTest: () => renderQuestion(), LEVELS, BADGES, STORIES, renderStories, openStory, startStoryQuiz, startReview, renderGym, startGym, renderStatsPage, dueItems, get state() { return state; }, get quiz() { return quiz; }, openLevel, startQuiz, renderHome,
       // Answer the current question correctly (or wrongly), then press Continue.
       answer(correct) {
         const q = quiz.questions[quiz.i];

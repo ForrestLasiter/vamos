@@ -16,9 +16,9 @@ module.exports = function drive(win, app) {
   win.webContents.once('did-finish-load', async () => {
     try {
       await wait(500);
-      check(await js(`document.querySelectorAll('.tile').length === 240`), '240 level tiles on home');
-      check(await js(`document.querySelectorAll('.tile:disabled').length === 239`), 'only level 1 unlocked at start');
-      check(await js(`document.querySelectorAll('.jump').length === 40`), 'unit jump bar has 40 units');
+      check(await js(`document.querySelectorAll('.tile').length === 300`), '300 level tiles on home');
+      check(await js(`document.querySelectorAll('.tile:disabled').length === 299`), 'only level 1 unlocked at start');
+      check(await js(`document.querySelectorAll('.jump').length === 50`), 'unit jump bar has 50 units');
       await js(`document.querySelectorAll('.jump')[4].click()`);
       check(await js(`document.activeElement && document.activeElement.id === 'unit4'`), 'jump bar moves focus to the chosen unit');
       await js(`document.getElementById('main').scrollTop = 0`);
@@ -137,6 +137,17 @@ module.exports = function drive(win, app) {
       await shot('19-cloze-done');
       await js(`__vamos.confettiForTest()`); await wait(300);
       check(await js(`!document.getElementById('confetti')`), 'confetti is skipped when motion is reduced');
+      // Words (dictionary) page.
+      await js(`__vamos.renderWords()`);
+      check(await js(`document.getElementById('wordsBtn').getAttribute('aria-current') === 'page'`), 'Words page opens');
+      await js(`document.querySelector('input[name=dictFilter][value=all]').click()`);
+      const search = async (q) => { await js(`(() => { const i = document.getElementById('dictSearch'); i.value = ${JSON.stringify(q)}; i.dispatchEvent(new Event('input')); })()`); await wait(250); return js(`[...document.querySelectorAll('.dict-list li b')].map((b) => b.textContent)`); };
+      check((await search('adios')).includes('adiós'), 'search ignores accents (adios → adiós)');
+      check((await search('cat')).includes('el gato'), 'search works in English (cat → el gato)');
+      await search('');
+      await js(`document.querySelector('input[name=dictFilter][value=learned]').click()`); await wait(100);
+      check(await js(`[...document.querySelectorAll('.dict-list .st')].every((x) => !x.classList.contains('st-new')) && document.querySelectorAll('.dict-list .st').length > 0`), 'Learned filter shows only learned words');
+      await shot('26-words');
       // Current-screen highlight in the top bar.
       await js(`__vamos.renderStories()`);
       check(await js(`document.getElementById('storiesBtn').getAttribute('aria-current') === 'page' && !document.getElementById('gymBtn').hasAttribute('aria-current')`), 'top bar marks the current screen');
