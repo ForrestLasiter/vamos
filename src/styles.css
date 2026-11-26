@@ -347,3 +347,8 @@ input[type=range] { accent-color: var(--accent); }
 .unit { scroll-margin-top: 14px; }
 .unit-titles h2:focus { outline: none; }
 .unit-titles h2:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; border-radius: 6px; }
+
+/* ---------- Fill in the blank ---------- */
+.cloze { line-height: 1.6; }
+.blank { display: inline-block; min-width: 3.5em; border-bottom: 3px solid var(--accent); margin: 0 2px; line-height: 1.1; }
+.cloze-en { color: var(--muted); margin: -10px 0 20px; font-size: 17px; }

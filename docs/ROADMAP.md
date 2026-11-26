@@ -42,6 +42,12 @@
 - **10 more stories** (30 total), **531 more recordings** (1,609 clips, 5.6 MB).
 - **Unit jump bar** on the home screen; validator now rejects a word repeated across levels.
 
+## v0.8.0 — done (2026-11-26)
+- **Units 31–40** (+60 levels → 240): school, numbers & math, countries, the senses, community & news, sports & fitness, clothes & style, at church, speaking your mind, grammar power-ups (se, se me, que/quien/donde, lo que, passive).
+- **10 more stories** (40), **535 more recordings** (2,144 clips, 7.6 MB).
+- **Fill-in-the-blank** exercise for sentences.
+- Content files listed once (index.html); validator checks every unit has an icon.
+
 ## Later ideas
 - Speaking practice (microphone).
 - In-app updater — deferred (2026-11-26) until the app is finished. The code repo is private, so updates will need a public releases-only repo or another host; decide then.

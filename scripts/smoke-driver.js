@@ -16,9 +16,9 @@ module.exports = function drive(win, app) {
   win.webContents.once('did-finish-load', async () => {
     try {
       await wait(500);
-      check(await js(`document.querySelectorAll('.tile').length === 180`), '180 level tiles on home');
-      check(await js(`document.querySelectorAll('.tile:disabled').length === 179`), 'only level 1 unlocked at start');
-      check(await js(`document.querySelectorAll('.jump').length === 30`), 'unit jump bar has 30 units');
+      check(await js(`document.querySelectorAll('.tile').length === 240`), '240 level tiles on home');
+      check(await js(`document.querySelectorAll('.tile:disabled').length === 239`), 'only level 1 unlocked at start');
+      check(await js(`document.querySelectorAll('.jump').length === 40`), 'unit jump bar has 40 units');
       await js(`document.querySelectorAll('.jump')[4].click()`);
       check(await js(`document.activeElement && document.activeElement.id === 'unit4'`), 'jump bar moves focus to the chosen unit');
       await js(`document.getElementById('main').scrollTop = 0`);
@@ -118,6 +118,23 @@ module.exports = function drive(win, app) {
       check(listenSeen, 'listening questions appear in lessons');
       await js(`__vamos.renderHome(); __vamos.startQuiz(__vamos.LEVELS[0]); __vamos.quiz.i = __vamos.quiz.questions.findIndex((x) => x.type === 'listen'); __vamos.renderQuestionForTest()`);
       await shot('17-listen');
+      // Fill in the blank: force one from a level full of sentences (unit 4, "Where is it?").
+      const clozeOk = await js(`(() => {
+        const L = __vamos.LEVELS.find((l) => l.id === 'u4l4');
+        for (let t = 0; t < 20; t++) {
+          __vamos.startQuiz(L);
+          const k = __vamos.quiz.questions.findIndex((q) => q.type === 'cloze');
+          if (k >= 0) { __vamos.quiz.i = k; __vamos.renderQuestionForTest(); return true; }
+        }
+        return false;
+      })()`);
+      check(clozeOk, 'fill-in-the-blank questions appear');
+      check(await js(`(() => { const q = __vamos.quiz.questions[__vamos.quiz.i]; return q.options.length === 4 && q.options.includes(q.answer) && new Set(q.options.map((o) => o.es.toLowerCase())).size === 4; })()`), 'blank has 4 distinct options incl. the answer');
+      check(await js(`document.querySelector('.blank') !== null && document.querySelector('.cloze-en') !== null`), 'blank and English hint are shown');
+      await shot('18-cloze');
+      await js(`__vamos.answer(true)`);
+      check(await js(`document.querySelector('.feedback.good') !== null`), 'right blank is marked correct');
+      await shot('19-cloze-done');
       await js(`__vamos.confettiForTest()`); await wait(300);
       check(await js(`!document.getElementById('confetti')`), 'confetti is skipped when motion is reduced');
       // Current-screen highlight in the top bar.

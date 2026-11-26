@@ -2,7 +2,8 @@
 // Checks the course content for mistakes that would break questions.
 const fs = require('fs'); const path = require('path'); const vm = require('vm');
 const ctx = { window: {} };
-for (const f of ['levels.js', 'levels2.js', 'levels3.js']) vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8'), ctx);
+const FILES = require('./content-files');
+for (const f of FILES.levels) vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8'), ctx);
 const units = ctx.window.VAMOS_UNITS;
 let problems = 0, levels = 0, items = 0;
 const bad = (m) => { problems++; console.log('  ✗ ' + m); };
@@ -31,11 +32,16 @@ units.forEach((u, ui) => u.levels.forEach((l, li) => l.items.forEach(([sp]) => {
   const k = sp.split('/')[0]; const here = `U${ui + 1}L${li + 1}`;
   if (seenAt.has(k)) bad(`"${k}" is in both ${seenAt.get(k)} and ${here}`); else seenAt.set(k, here);
 })));
+// Every unit needs its own icon/color in UNIT_META (src/app.js).
+const appSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8');
+const metaBlock = appSrc.slice(appSrc.indexOf('const UNIT_META = ['), appSrc.indexOf('];', appSrc.indexOf('const UNIT_META = [')));
+const metaCount = (metaBlock.match(/\['[^']+', '#[0-9a-f]{6}'\]/g) || []).length;
+if (metaCount < units.length) bad(`UNIT_META in app.js has ${metaCount} icons but there are ${units.length} units`);
 console.log(`${units.length} units, ${levels} levels (incl. unit tests), ${items} words/phrases`);
 if (problems) { console.log(`${problems} problem(s)`); process.exit(1); } else console.log('content OK');
 
 // Stories
-for (const f of ['stories.js', 'stories2.js']) vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8'), ctx);
+for (const f of FILES.stories) vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8'), ctx);
 const stories = ctx.window.VAMOS_STORIES; let sp = 0;
 stories.forEach((st, i) => {
   const where = `story ${i + 1} "${st.title}"`;

@@ -19,7 +19,8 @@ const OUT = path.join(ROOT, 'src', 'audio');
 const TMP = path.join(TOOLS, 'tmp');
 
 const ctx = { window: {} };
-for (const f of ['levels.js', 'levels2.js', 'levels3.js', 'stories.js', 'stories2.js']) vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'src', f), 'utf8'), ctx);
+const FILES = require('./content-files');
+for (const f of [...FILES.levels, ...FILES.stories]) vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'src', f), 'utf8'), ctx);
 const texts = new Set();
 for (const u of ctx.window.VAMOS_UNITS) for (const l of u.levels) for (const [es] of l.items) texts.add(es.split('/')[0]);
 for (const st of ctx.window.VAMOS_STORIES) { texts.add(st.es); for (const [es] of st.lines) texts.add(es); }

@@ -21,7 +21,9 @@
     ['🔮', '#c084fc'], ['💬', '#fbbf24'], ['📣', '#fb7185'], ['⚖️', '#38bdf8'], ['👉', '#34d399'],
     ['⏳', '#fb923c'], ['🩺', '#f472b6'], ['💼', '#2dd4bf'], ['🎉', '#a78bfa'], ['📖', '#818cf8'],
     ['📏', '#a3e635'], ['💞', '#fb7185'], ['🧹', '#38bdf8'], ['🍳', '#fb923c'], ['🌎', '#34d399'],
-    ['🚗', '#f472b6'], ['📱', '#818cf8'], ['💡', '#fbbf24'], ['🤔', '#c084fc'], ['🗣️', '#2dd4bf']];
+    ['🚗', '#f472b6'], ['📱', '#818cf8'], ['💡', '#fbbf24'], ['🤔', '#c084fc'], ['🗣️', '#2dd4bf'],
+    ['🎒', '#38bdf8'], ['🔢', '#a3e635'], ['🗺️', '#34d399'], ['👃', '#fb923c'], ['🏛️', '#a78bfa'],
+    ['🏅', '#fbbf24'], ['👗', '#f472b6'], ['⛪', '#818cf8'], ['📢', '#fb7185'], ['🧩', '#2dd4bf']];
   const unitMeta = (ui) => { const m = UNIT_META[ui % UNIT_META.length]; return { icon: m[0], color: m[1] }; };
   const SMOKE = new URLSearchParams(location.search).get('smoke') === '1';
   if (SMOKE) document.documentElement.classList.add('still'); // hidden test window can't run CSS animations
@@ -323,12 +325,32 @@
       for (let tries = 0; tries < 5 && bank.join(' ') === words.join(' '); tries++) bank = shuffle(bank);
       q.bank = bank;
     }
+    if (type === 'cloze') {
+      // Blank out one word (3+ letters when possible); options are that word plus 3 real words from the course.
+      const strip = (w) => w.replace(/[¿?¡!.,]/g, '');
+      const toks = show(item.es).split(/\s+/);
+      let cand = toks.map((w, i) => ({ w: strip(w), i })).filter((x) => x.w.length >= 3);
+      if (!cand.length) cand = toks.map((w, i) => ({ w: strip(w), i })).filter((x) => x.w);
+      const pick = cand[Math.floor(Math.random() * cand.length)];
+      q.toks = toks; q.blank = pick.i;
+      q.answer = { es: pick.w, en: pick.w };
+      const seen = new Set([pick.w.toLowerCase()]); const others = [];
+      for (const pool of pools) {
+        for (const w of shuffle(pool.flatMap((x) => show(x.es).split(/\s+/).map(strip)))) {
+          const k = w.toLowerCase();
+          if (w.length >= 2 && !seen.has(k)) { seen.add(k); others.push({ es: w, en: w }); }
+          if (others.length >= 3) break;
+        }
+        if (others.length >= 3) break;
+      }
+      q.options = shuffle([q.answer, ...others]);
+    }
     return q;
   }
   function allowedTypes(item) {
     const t = ['mc_es_en', 'mc_en_es', 'type'];
     if (canSay(item.es)) t.push('listen');
-    if (show(item.es).split(/\s+/).length >= 3) t.push('build', 'build');
+    if (show(item.es).split(/\s+/).length >= 3) t.push('build', 'build', 'cloze', 'cloze');
     return t;
   }
   function startQuiz(level, practiceItems) {
@@ -359,7 +381,7 @@
 
   // ---------- Quiz rendering ----------
   const KIND_LABEL = {
-    mc_es_en: 'What does this mean?', mc_en_es: 'Pick the Spanish', listen: 'Listen and pick the meaning',
+    cloze: 'Fill in the blank', mc_es_en: 'What does this mean?', mc_en_es: 'Pick the Spanish', listen: 'Listen and pick the meaning',
     type: 'Type it in Spanish', build: 'Build the sentence in Spanish', match: 'Match the pairs',
   };
   let ui = {};
@@ -380,7 +402,16 @@
     const controls = h('div', { class: 'controls', id: 'controls' });
     const checkBtn = h('button', { type: 'button', class: 'btn primary big', id: 'checkBtn', onclick: check, disabled: q.type !== 'type' }, 'Check');
 
-    if (q.type === 'mc_es_en' || q.type === 'mc_en_es' || q.type === 'listen') {
+    if (q.type === 'mc_es_en' || q.type === 'mc_en_es' || q.type === 'listen' || q.type === 'cloze') {
+      if (q.type === 'cloze') {
+        const strip = (w) => w.replace(/[¿?¡!.,]/g, '');
+        const sentence = h('span', { lang: 'es', class: 'cloze' }, q.toks.map((w, i) => {
+          if (i !== q.blank) return w + ' ';
+          const word = strip(w); const at = w.indexOf(word);
+          return h('span', {}, w.slice(0, at), h('span', { class: 'blank' }, h('span', { class: 'sr-only' }, ' blank '), ' '.repeat(Math.max(4, word.length))), w.slice(at + word.length), ' ');
+        }));
+        card.append(h('h1', { class: 'prompt' }, sentence), h('p', { class: 'cloze-en' }, q.item.en));
+      }
       if (q.type === 'mc_es_en') card.append(q.prompt ? h('h1', { class: 'prompt' }, q.prompt()) : h('h1', { class: 'prompt' }, speakBtn(q.item.es), es(show(q.item.es))));
       if (q.type === 'mc_en_es') card.append(h('h1', { class: 'prompt' }, q.prompt ? q.prompt() : q.item.en));
       if (q.type === 'listen') {
@@ -388,9 +419,9 @@
         setTimeout(() => speak(q.item.es), 250);
       }
       const opts = h('div', { class: 'options', role: 'group', 'aria-label': 'Answers' }, q.options.map((o, idx) => {
-        const label = q.type === 'mc_en_es' ? show(o.es) : o.en;
+        const label = q.type === 'mc_en_es' || q.type === 'cloze' ? show(o.es) : o.en;
         return h('button', {
-          type: 'button', class: 'opt', 'aria-pressed': 'false', 'data-idx': idx, lang: q.type === 'mc_en_es' ? 'es' : null,
+          type: 'button', class: 'opt', 'aria-pressed': 'false', 'data-idx': idx, lang: q.type === 'mc_en_es' || q.type === 'cloze' ? 'es' : null,
           onclick: (e) => selectOption(idx, e.currentTarget),
         }, h('span', { class: 'key', 'aria-hidden': 'true' }, idx + 1), label);
       }));
@@ -490,10 +521,10 @@
     let result = 'wrong';
     if (q.options) {
       if (ui.selected == null) return;
-      result = q.options[ui.selected] === q.item ? 'exact' : 'wrong';
+      result = q.options[ui.selected] === (q.answer || q.item) ? 'exact' : 'wrong';
       document.querySelectorAll('#qcard .options .opt').forEach((b, idx) => {
         b.disabled = true;
-        if (q.options[idx] === q.item) { b.classList.add('right'); b.append(h('span', { class: 'mark' }, h('span', { 'aria-hidden': 'true' }, '✓ '), 'Correct')); }
+        if (q.options[idx] === (q.answer || q.item)) { b.classList.add('right'); b.append(h('span', { class: 'mark' }, h('span', { 'aria-hidden': 'true' }, '✓ '), 'Correct')); }
         else if (idx === ui.selected) { b.classList.add('wrong'); b.append(h('span', { class: 'mark' }, h('span', { 'aria-hidden': 'true' }, '✗ '), 'Your answer')); }
       });
     } else if (q.type === 'type') {
@@ -999,7 +1030,8 @@
             l.click(); r.click();
           }
         } else if (q.options) {
-          const idx = correct ? q.options.indexOf(q.item) : q.options.findIndex((o) => o !== q.item);
+          const target = q.answer || q.item;
+          const idx = correct ? q.options.indexOf(target) : q.options.findIndex((o) => o !== target);
           document.querySelector(`#qcard .opt[data-idx="${idx}"]`).click(); check();
         } else if (q.type === 'type') {
           $('#answer').value = correct ? show(q.item.es) : 'xyz'; check();
