@@ -29,7 +29,9 @@
     ['🍼', '#f472b6'], ['💀', '#fb923c'], ['🚀', '#818cf8'], ['🌟', '#fbbf24'], ['🦉', '#a3e635'],
     ['🧼', '#38bdf8'], ['🛎️', '#2dd4bf'], ['🏥', '#fb7185'], ['🔗', '#c084fc'], ['⚠️', '#fbbf24'],
     ['🎺', '#fb923c'], ['🚓', '#38bdf8'], ['🌻', '#a3e635'], ['🗨️', '#c084fc'], ['❤️', '#fb7185'],
-    ['🐣', '#fbbf24'], ['🧮', '#2dd4bf'], ['💰', '#34d399'], ['🎭', '#f472b6'], ['🖼️', '#818cf8']];
+    ['🐣', '#fbbf24'], ['🧮', '#2dd4bf'], ['💰', '#34d399'], ['🎭', '#f472b6'], ['🖼️', '#818cf8'],
+    ['🐄', '#a3e635'], ['🔨', '#fb923c'], ['💻', '#38bdf8'], ['🚨', '#f87171'], ['🏕️', '#34d399'],
+    ['🔧', '#94a3b8'], ['⚔️', '#fbbf24'], ['🗳️', '#818cf8'], ['🤲', '#f472b6'], ['📮', '#2dd4bf']];
   const unitMeta = (ui) => { const m = UNIT_META[ui % UNIT_META.length]; return { icon: m[0], color: m[1] }; };
   const SMOKE = new URLSearchParams(location.search).get('smoke') === '1';
   if (SMOKE) document.documentElement.classList.add('still'); // hidden test window can't run CSS animations
