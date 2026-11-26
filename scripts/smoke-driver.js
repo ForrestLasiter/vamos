@@ -112,6 +112,8 @@ module.exports = function drive(win, app) {
       check(listenSeen, 'listening questions appear in lessons');
       await js(`__vamos.renderHome(); __vamos.startQuiz(__vamos.LEVELS[0]); __vamos.quiz.i = __vamos.quiz.questions.findIndex((x) => x.type === 'listen'); __vamos.renderQuestionForTest()`);
       await shot('17-listen');
+      await js(`__vamos.confettiForTest()`); await wait(300);
+      check(await js(`!document.getElementById('confetti')`), 'confetti is skipped when motion is reduced');
       check(errors.length === 0, 'no console errors' + (errors.length ? ': ' + [...new Set(errors)].join(' | ').slice(0, 600) : ''));
       console.log('Spanish voices:', await js(`speechSynthesis.getVoices().filter(v=>v.lang.startsWith('es')).map(v=>v.name).join(', ') || 'none'`));
       console.log('SMOKE PASS'); app.exit(0);

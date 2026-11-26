@@ -27,6 +27,9 @@
 ## v0.4.0 — done (2026-11-26)
 - **Recorded audio**: 1,078 clips (3.6 MB, Opus) made offline with Piper TTS, voice es_MX-claude-high (Apache-2.0). Listening works with no Windows voice; a Windows voice is optional in Settings. Story "Read it to me" plays line by line.
 
+## v0.5.0 — done (2026-11-26)
+- **Visual redesign** ("Spanish evening"): glowing navy background, per-unit colors and icons, level path with round nodes, greeting by time of day, daily-goal ring, chunky game-style buttons, combo counter, shake on wrong answers, star pop-in, XP count-up, confetti on perfect scores. All motion respects Windows "reduce motion"; theme contrast checked by scripts/contrast.js.
+
 ## Later ideas
 - Speaking practice (microphone).
 - In-app updater — deferred (2026-11-26) until the app is finished. The code repo is private, so updates will need a public releases-only repo or another host; decide then.

@@ -15,6 +15,15 @@
     });
   });
   const LESSON_COUNT = LEVELS.length;
+  // Each unit gets its own icon and color (used for decoration only; text stays high-contrast).
+  const UNIT_META = [['👋', '#fbbf24'], ['👪', '#fb7185'], ['🍎', '#34d399'], ['🏠', '#38bdf8'], ['⏰', '#a78bfa'],
+    ['🏙️', '#fb923c'], ['⚡', '#f472b6'], ['☀️', '#2dd4bf'], ['✈️', '#818cf8'], ['📜', '#a3e635'],
+    ['🔮', '#c084fc'], ['💬', '#fbbf24'], ['📣', '#fb7185'], ['⚖️', '#38bdf8'], ['👉', '#34d399'],
+    ['⏳', '#fb923c'], ['🩺', '#f472b6'], ['💼', '#2dd4bf'], ['🎉', '#a78bfa'], ['📖', '#818cf8']];
+  const unitMeta = (ui) => { const m = UNIT_META[ui % UNIT_META.length]; return { icon: m[0], color: m[1] }; };
+  const SMOKE = new URLSearchParams(location.search).get('smoke') === '1';
+  if (SMOKE) document.documentElement.classList.add('still'); // hidden test window can't run CSS animations
+  const reducedMotion = () => SMOKE || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const ITEM_BY_ES = new Map(LEVELS.filter((l) => l.kind === 'lesson').flatMap((l) => l.items.map((it) => [it.es, it])));
   // Spaced repetition: after each correct review a word waits longer before it comes back.
   const SRS_DAYS = [0, 1, 3, 7, 14, 30, 60, 120];
@@ -141,54 +150,85 @@
   // ---------- Header ----------
   function renderStats() {
     const done = LEVELS.filter((l) => stars(l.id) > 0).length;
-    $('#streakStat').replaceChildren('🔥 ', h('b', {}, streakNow()), ' streak');
-    $('#xpStat').replaceChildren('⭐ ', h('b', {}, state.xp), ' XP');
-    $('#levelStat').replaceChildren('🏁 ', h('b', {}, done), ` / ${LESSON_COUNT} levels`);
+    $('#streakStat').replaceChildren(h('span', { 'aria-hidden': 'true' }, '🔥 '), h('b', {}, streakNow()), h('span', { class: 'sr-only' }, ' day streak'));
+    $('#xpStat').replaceChildren(h('span', { 'aria-hidden': 'true' }, '⭐ '), h('b', {}, state.xp), ' XP');
+    $('#levelStat').replaceChildren(h('span', { 'aria-hidden': 'true' }, '🏁 '), h('b', {}, done), ` / ${LESSON_COUNT}`, h('span', { class: 'sr-only' }, ' levels done'));
     const due = dueItems().length;
     $('#reviewBtn').textContent = due ? `Review (${due})` : 'Review';
   }
 
   // ---------- Home ----------
   let lastFocusId = null;
+  function goalRing(tx, goal) {
+    const pct = Math.min(1, tx / goal);
+    const C = 2 * Math.PI * 58;
+    const ring = h('div', { class: 'ring', role: 'progressbar', 'aria-label': 'Daily goal', 'aria-valuemin': 0, 'aria-valuemax': goal, 'aria-valuenow': Math.min(tx, goal), 'aria-valuetext': `${tx} of ${goal} XP today` });
+    // Numbers only go into this markup, so innerHTML is safe here.
+    ring.innerHTML = `<svg viewBox="0 0 140 140" aria-hidden="true"><defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fcd34d"/><stop offset="1" stop-color="#f59e0b"/></linearGradient></defs>`
+      + `<circle class="track" cx="70" cy="70" r="58" fill="none" stroke-width="14"/>`
+      + `<circle class="fill" cx="70" cy="70" r="58" fill="none" stroke-width="14" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${C.toFixed(1)}"/></svg>`;
+    ring.append(h('div', { class: 'center', 'aria-hidden': 'true' }, h('b', {}, tx), h('span', {}, `of ${goal} XP`)));
+    requestAnimationFrame(() => requestAnimationFrame(() => { const f = ring.querySelector('.fill'); if (f) f.setAttribute('stroke-dashoffset', (C * (1 - pct)).toFixed(1)); }));
+    return ring;
+  }
+  function starRow(s) {
+    return h('span', { class: 'stars', 'aria-hidden': 'true' }, [0, 1, 2].map((k) => h('span', { class: k < s ? '' : 'off' }, k < s ? '★' : '☆')));
+  }
   function renderHome() {
     quiz = null;
     renderStats();
     const nextIdx = LEVELS.findIndex((l, i) => isUnlocked(i) && stars(l.id) === 0);
     const goal = state.settings.goal;
     const tx = todayXp();
-    const pct = Math.min(100, Math.round((tx / goal) * 100));
+    const hr = new Date().getHours();
+    const greet = hr < 12 ? 'Buenos días' : hr < 19 ? 'Buenas tardes' : 'Buenas noches';
+    const streak = streakNow();
+    const due = dueItems().length;
+    const nl = nextIdx >= 0 ? LEVELS[nextIdx] : null;
+    const nm = nl ? unitMeta(nl.unit) : null;
     const hero = h('section', { class: 'hero', 'aria-label': 'Today' },
-      h('div', {},
-        h('h1', {}, nextIdx === -1 ? '¡Felicidades! You finished every level.' : '¡Hola! Ready to learn?'),
-        nextIdx === -1
-          ? h('p', { class: 'note' }, 'Keep your Spanish sharp with "Practice weak words" or replay any level for more stars.')
-          : h('button', { type: 'button', class: 'btn primary big', id: 'continueBtn', onclick: () => openLevel(nextIdx) },
-            `Continue: ${LEVELS[nextIdx].title}`)),
-      h('div', { class: 'goal' },
-        dueItems().length ? h('button', { type: 'button', class: 'btn review-hero', id: 'reviewHeroBtn', onclick: startReview }, `🔁 Daily review: ${dueItems().length} due`) : null,
-        h('div', { id: 'goalLabel' }, `Daily goal: ${tx} / ${goal} XP`, tx >= goal ? ' ✅' : ''),
-        h('div', { class: 'bar', role: 'progressbar', 'aria-labelledby': 'goalLabel', 'aria-valuemin': 0, 'aria-valuemax': goal, 'aria-valuenow': Math.min(tx, goal), 'aria-valuetext': `${tx} of ${goal} XP today` },
-          h('span', { style: `width:${pct}%` }))));
+      h('div', { class: 'card hello rise' },
+        h('div', { class: 'kicker' }, streak ? `🔥 Day ${streak} of your streak` : '¡Vamos! Let\'s learn some Spanish'),
+        h('h1', { lang: 'es' }, `¡${greet}!`),
+        h('p', {}, nl ? 'Ready for a little Spanish today? Pick up right where you left off.' : '¡Felicidades! You finished every level. Keep sharp with Review, Stories and the Verb Gym.'),
+        nl ? h('div', { class: 'next-card', style: `--u:${nm.color}` },
+          h('span', { class: 'ico', 'aria-hidden': 'true' }, nl.kind === 'test' ? '🏆' : nm.icon),
+          h('div', { class: 'what' }, h('span', {}, `Unit ${nl.unit + 1} · ${nl.kind === 'test' ? 'Unit test' : `Level ${nextIdx + 1}`}`), h('b', {}, nl.title)),
+          h('button', { type: 'button', class: 'btn primary big', id: 'continueBtn', onclick: () => openLevel(nextIdx), 'aria-label': `Continue: ${nl.title}` }, 'Continue →')) : null),
+      h('div', { class: 'card goal-card rise' },
+        h('div', { class: 'kind' }, 'Daily goal'),
+        goalRing(tx, goal),
+        h('div', { class: 'chips' },
+          tx >= goal ? h('span', { class: 'chip hot' }, 'Goal reached ✅') : null,
+          due ? h('button', { type: 'button', class: 'chip hot', id: 'reviewHeroBtn', onclick: startReview }, `🔁 ${due} to review`) : null,
+          h('span', { class: 'chip' }, `🔥 ${streak} day${streak === 1 ? '' : 's'}`))));
 
     const units = UNITS.map((u, ui) => {
+      const m = unitMeta(ui);
       const lv = LEVELS.map((l, i) => ({ l, i })).filter((x) => x.l.unit === ui);
       const doneN = lv.filter((x) => stars(x.l.id) > 0).length;
-      return h('section', { class: 'unit', 'aria-labelledby': `unit${ui}` },
+      return h('section', { class: 'unit', style: `--u:${m.color}`, 'aria-labelledby': `unit${ui}` },
         h('div', { class: 'unit-head' },
-          h('h2', { id: `unit${ui}` }, `Unit ${ui + 1}: ${u.title} `, h('span', { class: 'es', lang: 'es' }, `· ${u.es}`)),
-          h('span', { class: 'note' }, `${doneN} / ${lv.length} done`)),
-        h('p', {}, u.desc),
+          h('span', { class: 'unit-ico', 'aria-hidden': 'true' }, m.icon),
+          h('div', { class: 'unit-titles' },
+            h('h2', { id: `unit${ui}` }, `Unit ${ui + 1}: ${u.title}`),
+            h('span', { class: 'es', lang: 'es' }, u.es)),
+          h('div', { class: 'unit-count' },
+            h('b', {}, `${doneN} / ${lv.length}`), h('span', { class: 'note' }, ' done'),
+            h('div', { class: 'mini-bar', 'aria-hidden': 'true' }, h('span', { style: `width:${Math.round((doneN / lv.length) * 100)}%` })))),
+        h('p', { class: 'desc' }, u.desc),
         h('div', { class: 'tiles' }, lv.map(({ l, i }) => {
           const open = isUnlocked(i);
           const s = stars(l.id);
           const label = `${l.kind === 'test' ? 'Unit test' : `Level ${i + 1}`}: ${l.title}. ${open ? (s ? `${s} of 3 stars` : 'Not done yet') : 'Locked'}`;
+          const node = !open ? '🔒' : s > 0 ? '✓' : l.kind === 'test' ? '🏆' : String(i + 1);
           return h('button', {
-            type: 'button', id: `tile-${l.id}`, class: `tile ${l.kind === 'test' ? 'test' : ''} ${i === nextIdx ? 'next' : ''}`,
+            type: 'button', id: `tile-${l.id}`, class: ['tile', l.kind === 'test' ? 'test' : '', s > 0 ? 'done' : '', i === nextIdx ? 'next' : ''].join(' ').trim(),
             disabled: !open, 'aria-label': label, onclick: () => openLevel(i),
           },
-          h('span', { class: 'num', 'aria-hidden': 'true' }, open ? (l.kind === 'test' ? '🏆 Unit test' : `Level ${i + 1}`) : '🔒 Locked'),
-          h('span', { class: 'name', 'aria-hidden': 'true' }, l.title),
-          h('span', { class: 'stars', 'aria-hidden': 'true' }, '★'.repeat(s) + '☆'.repeat(3 - s)));
+          h('span', { class: 'node', 'aria-hidden': 'true' }, node),
+          h('span', { class: 'name', 'aria-hidden': 'true' }, l.kind === 'test' ? 'Unit test' : l.title),
+          starRow(s));
         })));
     });
     main.replaceChildren(h('div', { class: 'wrap' }, hero, units));
@@ -204,9 +244,13 @@
       ? h('ul', { class: 'vocab', 'aria-label': 'Words in this level' }, l.items.map((it) =>
         h('li', {}, speakBtn(it.es), h('div', {}, h('div', { lang: 'es' }, h('b', {}, show(it.es))), h('div', { class: 'en' }, it.en)))))
       : h('p', {}, `${l.items.length} words and phrases from Unit ${l.unit + 1}. You get 15 questions.`);
-    main.replaceChildren(h('div', { class: 'wrap' }, h('div', { class: 'card' },
-      h('div', { class: 'kind' }, l.kind === 'test' ? `Unit ${l.unit + 1} · Test` : `Unit ${l.unit + 1} · Level ${i + 1}`),
-      h('h1', {}, l.title),
+    const um = unitMeta(l.unit);
+    main.replaceChildren(h('div', { class: 'wrap' }, h('div', { class: 'card rise', style: `--u:${um.color}` },
+      h('div', { class: 'preview-head' },
+        h('span', { class: 'unit-ico', 'aria-hidden': 'true' }, l.kind === 'test' ? '🏆' : um.icon),
+        h('div', {},
+          h('div', { class: 'kind' }, l.kind === 'test' ? `Unit ${l.unit + 1} · Test` : `Unit ${l.unit + 1} · Level ${i + 1}`),
+          h('h1', { style: 'margin:0' }, l.title))),
       h('div', { class: 'tip' }, h('strong', {}, 'Tip: '), l.tip),
       list,
       h('div', { class: 'controls' },
@@ -293,8 +337,9 @@
       h('button', { type: 'button', class: 'btn ghost', onclick: quitQuiz, 'aria-label': 'Quit lesson' }, '✕ Quit'),
       h('div', { class: 'bar', role: 'progressbar', 'aria-label': 'Lesson progress', 'aria-valuemin': 0, 'aria-valuemax': quiz.questions.length, 'aria-valuenow': quiz.i, 'aria-valuetext': `Question ${quiz.i + 1} of ${quiz.questions.length}` },
         h('span', { style: `width:${pct}%` })),
+      h('span', { class: `combo ${(quiz.combo || 0) >= 3 ? 'pop' : ''}`, 'aria-hidden': 'true' }, (quiz.combo || 0) >= 3 ? `🔥 ${quiz.combo} in a row` : ''),
       h('span', { class: 'note' }, `${quiz.i + 1} / ${quiz.questions.length}`));
-    const card = h('div', { class: 'card', id: 'qcard' },
+    const card = h('div', { class: 'card rise', id: 'qcard' },
       h('div', { class: 'kind' }, (q.retry ? 'Try again · ' : '') + (q.kindLabel || KIND_LABEL[q.type])));
     const controls = h('div', { class: 'controls', id: 'controls' });
     const checkBtn = h('button', { type: 'button', class: 'btn primary big', id: 'checkBtn', onclick: check, disabled: q.type !== 'type' }, 'Check');
@@ -434,6 +479,8 @@
     const q = quiz.questions[quiz.i];
     quiz.answered = true;
     beep(ok);
+    quiz.combo = ok ? (quiz.combo || 0) + 1 : 0;
+    if (!ok) { const c = $('#qcard'); if (c) { c.classList.remove('rise', 'shake'); void c.offsetWidth; c.classList.add('shake'); } }
     if (!q.retry) { quiz.total++; if (ok) quiz.correct++; state.stats.questions++; if (ok) state.stats.correct++; }
     if (ok && q.type === 'type' && !accentWarn) state.stats.perfectTyped++;
     if (item && !quiz.noWords) srsGrade(item, ok);
@@ -537,17 +584,18 @@
     const headline = quiz.mode === 'story' ? (quiz.correct === quiz.total ? '¡Perfecto! You understood the whole story.' : 'Story finished!') : quiz.mode === 'review' ? 'Daily review done!' : quiz.mode === 'gym' ? 'Verb Gym workout done!' : quiz.practice ? 'Practice complete!'
       : s === 3 ? '¡Perfecto! Three stars!' : s >= 1 ? '¡Bien hecho! Level passed.'
         : L.kind === 'test' ? 'Not passed yet — you need 80%.' : 'Not passed yet — you need 60%.';
-    const card = h('div', { class: 'card' },
+    const xpEl = h('b', {}, `+${xp}`);
+    const card = h('div', { class: 'card result rise' },
       h('h1', {}, headline),
-      quiz.practice ? null : h('div', { class: 'result-stars', 'aria-label': `${s} of 3 stars` }, '★'.repeat(s) + '☆'.repeat(3 - s)),
+      quiz.practice ? null : h('div', { class: 'result-stars', role: 'img', 'aria-label': `${s} of 3 stars` }, [0, 1, 2].map((k) => h('span', { class: k < s ? 'on' : '' }, k < s ? '★' : '☆'))),
       h('div', { class: 'result-grid' },
         h('div', {}, h('b', {}, `${Math.round(acc * 100)}%`), 'accuracy'),
-        h('div', {}, h('b', {}, `+${xp}`), 'XP earned'),
+        h('div', {}, xpEl, 'XP earned'),
         h('div', {}, h('b', {}, streakNow()), 'day streak')),
-      !quiz.practice && prev === 0 && s > 0 && nextIdx > 0 ? h('p', {}, '🔓 New level unlocked: ', h('b', {}, LEVELS[nextIdx].title)) : null,
+      !quiz.practice && prev === 0 && s > 0 && nextIdx > 0 ? h('p', { class: 'unlock' }, '🔓 New level unlocked: ', h('b', {}, LEVELS[nextIdx].title)) : null,
       newBadges.length ? h('div', { class: 'tip' }, h('strong', {}, '🏅 New badge' + (newBadges.length > 1 ? 's' : '') + ': '), newBadges.map((b) => `${b.icon} ${b.name}`).join(', ')) : null,
-      quiz.missed.length ? h('div', {}, h('h2', {}, 'Words to review'),
-        h('ul', { class: 'missed' }, quiz.missed.map((it) => h('li', {}, es(h('b', {}, show(it.es))), ` — ${it.en}`)))) : null,
+      quiz.missed.length ? h('div', { class: 'missed-box' }, h('h2', {}, 'Words to review'),
+        h('ul', { class: 'vocab missed' }, quiz.missed.map((it) => h('li', {}, speakBtn(it.es), h('div', {}, h('div', { lang: 'es' }, h('b', {}, show(it.es))), h('div', { class: 'en' }, it.en)))))) : null,
       h('div', { class: 'controls' },
         h('button', { type: 'button', class: 'btn ghost', onclick: renderHome }, 'Home'),
         h('div', { style: 'display:flex;gap:10px' },
@@ -555,9 +603,38 @@
           quiz.mode === 'story' ? h('button', { type: 'button', class: 'btn primary big', id: 'allStoriesBtn', onclick: renderStories }, 'All stories →') : null,
           passed && nextIdx > 0 ? h('button', { type: 'button', class: 'btn primary big', id: 'nextLevelBtn', onclick: () => openLevel(nextIdx) }, 'Next level →') : null)));
     main.replaceChildren(h('div', { class: 'wrap' }, card));
+    countUp(xpEl, xp);
+    if (s === 3 || (quiz.practice && quiz.total > 0 && quiz.correct === quiz.total)) confetti();
     announce(`${headline} ${Math.round(acc * 100)} percent. ${xp} XP earned.`);
     main.focus();
     const nb = $('#nextLevelBtn'); if (nb) nb.focus();
+  }
+
+  // ---------- Celebration ----------
+  function countUp(el, to) {
+    if (reducedMotion() || to <= 0) return;
+    const t0 = performance.now();
+    const f = (t) => { const k = Math.min(1, (t - t0) / 700); el.textContent = '+' + Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(f); };
+    requestAnimationFrame(f);
+  }
+  function confetti() {
+    if (reducedMotion()) return;
+    const old = document.getElementById('confetti'); if (old) old.remove();
+    const c = h('canvas', { id: 'confetti', 'aria-hidden': 'true' }); document.body.append(c);
+    const ctx = c.getContext('2d'); const W = (c.width = innerWidth); const H = (c.height = innerHeight);
+    const colors = ['#fbbf24', '#fb7185', '#34d399', '#38bdf8', '#a78bfa', '#f472b6'];
+    const ps = Array.from({ length: 90 }, () => ({ x: W / 2 + (Math.random() - 0.5) * W * 0.35, y: H * 0.32, vx: (Math.random() - 0.5) * 10, vy: -Math.random() * 10 - 3,
+      r: Math.random() * 7 + 5, c: colors[Math.floor(Math.random() * colors.length)], a: Math.random() * 6, va: (Math.random() - 0.5) * 0.3 }));
+    const t0 = performance.now();
+    const step = (t) => {
+      const k = (t - t0) / 1800; ctx.clearRect(0, 0, W, H);
+      for (const p of ps) {
+        p.vy += 0.25; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.a += p.va;
+        ctx.save(); ctx.globalAlpha = Math.max(0, 1 - k); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.fillStyle = p.c; ctx.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); ctx.restore();
+      }
+      if (k < 1 && c.isConnected) requestAnimationFrame(step); else c.remove();
+    };
+    requestAnimationFrame(step);
   }
 
   // ---------- Practice ----------
@@ -662,15 +739,16 @@
   function renderStories() {
     quiz = null;
     main.replaceChildren(h('div', { class: 'wrap' },
-      h('h1', {}, '📖 Stories'),
+      h('div', { class: 'page-head' }, h('span', { class: 'unit-ico', 'aria-hidden': 'true' }, '📖'), h('h1', { style: 'margin:0' }, 'Stories')),
       h('p', { class: 'note' }, 'Short stories that use the words from each unit. A story opens once you finish a level in its unit. Read it, tap "English" on any line you get stuck on, then answer 3 questions.'),
       h('div', { class: 'tiles story-tiles' }, STORIES.map((st, i) => {
+        const sm = unitMeta(st.unit - 1);
         const open = storyUnlocked(st);
         const rec = (state.stories || {})[i];
         const label = `Story ${i + 1}, unit ${st.unit}: ${st.title}. ${open ? (rec ? `Best score ${rec.best} of ${st.questions.length}` : 'Not read yet') : 'Locked — finish a level in unit ' + st.unit}`;
-        return h('button', { type: 'button', id: `story-${i}`, class: 'tile', disabled: !open, 'aria-label': label, onclick: () => openStory(i) },
-          h('span', { class: 'num', 'aria-hidden': 'true' }, open ? `Unit ${st.unit}` : `🔒 Unit ${st.unit}`),
-          h('span', { class: 'name', lang: 'es', 'aria-hidden': 'true' }, st.es),
+        return h('button', { type: 'button', id: `story-${i}`, class: `tile ${rec ? 'done' : ''}`, style: `--u:${sm.color}`, disabled: !open, 'aria-label': label, onclick: () => openStory(i) },
+          h('span', { class: 'node', 'aria-hidden': 'true' }, open ? (rec ? '✓' : sm.icon) : '🔒'),
+          h('span', { class: 'es-title', lang: 'es', 'aria-hidden': 'true' }, st.es),
           h('span', { class: 'note', 'aria-hidden': 'true' }, st.title),
           h('span', { class: 'stars', 'aria-hidden': 'true' }, rec ? `✓ ${rec.best}/${st.questions.length}` : ''));
       }))));
@@ -759,7 +837,7 @@
     const acc = state.stats.questions ? Math.round((state.stats.correct / state.stats.questions) * 100) : 0;
     const starTotal = LEVELS.reduce((n, l) => n + stars(l.id), 0);
     const earned = BADGES.filter((b) => state.badges[b.id]).length;
-    main.replaceChildren(h('div', { class: 'wrap' }, h('div', { class: 'card' },
+    main.replaceChildren(h('div', { class: 'wrap' }, h('div', { class: 'card stats-page rise' },
       h('h1', {}, 'Your stats'),
       h('div', { class: 'result-grid' },
         h('div', {}, h('b', {}, state.xp), 'total XP'),
@@ -859,7 +937,7 @@
   // Test hooks for the automated smoke test only.
   if (new URLSearchParams(location.search).get('smoke') === '1') {
     window.__vamos = {
-      AUDIO, canSay, renderQuestionForTest: () => renderQuestion(), LEVELS, BADGES, STORIES, renderStories, openStory, startStoryQuiz, startReview, renderGym, startGym, renderStatsPage, dueItems, get state() { return state; }, get quiz() { return quiz; }, openLevel, startQuiz, renderHome,
+      AUDIO, canSay, confettiForTest: () => confetti(), renderQuestionForTest: () => renderQuestion(), LEVELS, BADGES, STORIES, renderStories, openStory, startStoryQuiz, startReview, renderGym, startGym, renderStatsPage, dueItems, get state() { return state; }, get quiz() { return quiz; }, openLevel, startQuiz, renderHome,
       // Answer the current question correctly (or wrongly), then press Continue.
       answer(correct) {
         const q = quiz.questions[quiz.i];

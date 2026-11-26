@@ -1,14 +1,14 @@
 {
   "name": "vamos",
   "productName": "Vamos",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Learn Spanish one level at a time - a desktop app with 120 levels.",
   "main": "main.js",
   "license": "MIT",
   "author": "Forrest Lasiter",
   "scripts": {
     "start": "electron .",
-    "validate": "node scripts/validate.js && node scripts/check-verbs.js",
+    "validate": "node scripts/validate.js && node scripts/check-verbs.js && node scripts/contrast.js",
     "smoke": "node scripts/smoke.js",
     "dist": "electron-builder --win nsis"
   },

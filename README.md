@@ -2,6 +2,11 @@
 
 A desktop app (Electron) for learning Spanish, level by level.
 
+| Home | Lesson |
+|---|---|
+| ![Home](docs/screenshots/home.png) | ![Lesson](docs/screenshots/lesson.png) |
+| ![Level preview](docs/screenshots/level.png) | ![Results](docs/screenshots/results.png) |
+
 - **20 units, 120 levels** (100 lessons + a unit test closing each unit), 917 words and phrases — from "hola" to commands, por/para, pronouns, the perfect tenses, health, money, faith, and storytelling.
 - Each level opens with a grammar tip and the word list, then ~10 questions mixing: pick the meaning, pick the Spanish, **type it** (accent buttons included), **build the sentence** from a word bank, **match pairs**, and **listening** (when a Spanish voice is installed).
 - Missed words come back at the end of the lesson. 3 stars for 95%+, pass at 60% (unit tests: 80%). Passing unlocks the next level.
@@ -19,7 +24,7 @@ Double-click **`Start Vamos.cmd`**, or run `npm start`.
 Every word, phrase and story line has a built-in recording (a Mexican-Spanish voice), so listening questions and the 🔊 buttons work out of the box — no setup. If you install a Windows Spanish voice (Settings → Time & language → Speech → Add voices), you can switch to it in Vamos → Settings.
 
 ## For developers
-- `npm run validate` — checks the course content in `src/levels.js`.
+- `npm run validate` — checks the course content, verb tables, recorded-audio coverage and theme contrast (WCAG AA).
 - `npm run smoke` — plays through levels in a hidden window, saves screenshots to `out/`.
 - `npm run dist` — builds a Windows installer into `dist/`.
 - `node scripts/make-audio.js` — records any new words/story lines (needs Piper + the `es_MX-claude-high` voice in `../vamos-tools`, and ffmpeg). `npm run validate` fails if a line has no recording.
