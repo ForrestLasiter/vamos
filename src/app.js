@@ -1,0 +1,603 @@
+'use strict';
+(() => {
+  // ---------- Course ----------
+  const UNITS = window.VAMOS_UNITS;
+  const LEVELS = [];
+  UNITS.forEach((u, ui) => {
+    u.levels.forEach((l, li) => LEVELS.push({
+      id: `u${ui + 1}l${li + 1}`, unit: ui, kind: 'lesson', title: l.title, tip: l.tip,
+      items: l.items.map(([es, en]) => ({ es, en })),
+    }));
+    LEVELS.push({
+      id: `u${ui + 1}test`, unit: ui, kind: 'test', title: `Unit ${ui + 1} test`,
+      tip: 'A mix of everything in this unit. Score 80% or better to pass and unlock the next unit.',
+      items: u.levels.flatMap((l) => l.items.map(([es, en]) => ({ es, en }))),
+    });
+  });
+  const LESSON_COUNT = LEVELS.length;
+
+  // ---------- Saved progress ----------
+  const DEFAULT = {
+    version: 1, xp: 0, levels: {}, words: {},
+    streak: { count: 0, last: null }, daily: { date: null, xp: 0 },
+    settings: { sound: true, rate: 0.9, voice: '', unlockAll: false, goal: 50 },
+  };
+  let state = structuredClone(DEFAULT);
+  let saveTimer = null;
+  const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => window.vamos.save(state), 150); };
+
+  const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const yesterdayKey = () => { const d = new Date(); d.setDate(d.getDate() - 1); return dayKey(d); };
+  const stars = (id) => (state.levels[id] && state.levels[id].stars) || 0;
+  const isUnlocked = (i) => state.settings.unlockAll || i === 0 || stars(LEVELS[i - 1].id) >= 1;
+  const todayXp = () => (state.daily.date === dayKey() ? state.daily.xp : 0);
+  const streakNow = () => (state.streak.last === dayKey() || state.streak.last === yesterdayKey() ? state.streak.count : 0);
+
+  // ---------- Helpers ----------
+  const $ = (sel) => document.querySelector(sel);
+  const main = $('#main');
+  function h(tag, attrs, ...kids) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === 'class') el.className = v;
+      else if (k === 'style') el.style.cssText = v;
+      else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? '' : v);
+    }
+    for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : String(kid));
+    return el;
+  }
+  const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const show = (es) => es.split('/')[0];
+  const stripAccents = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const norm = (s) => s.toLowerCase().replace(/[¿?¡!.,;:"“”'«»()…]/g, ' ').replace(/\s+/g, ' ').trim();
+  function checkSpanish(input, target) {
+    const alts = target.split('/').map(norm);
+    const n = norm(input);
+    if (!n) return 'wrong';
+    if (alts.includes(n)) return 'exact';
+    if (alts.some((a) => stripAccents(a) === stripAccents(n))) return 'accent';
+    return 'wrong';
+  }
+  const announce = (msg) => { const l = $('#live'); l.textContent = ''; setTimeout(() => { l.textContent = msg; }, 30); };
+  const es = (text) => h('span', { lang: 'es' }, text);
+
+  // ---------- Speech ----------
+  let voices = [];
+  function loadVoices() {
+    voices = speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith('es'));
+    fillVoiceSelect();
+  }
+  const hasVoice = () => voices.length > 0;
+  function speak(text) {
+    if (!hasVoice()) return;
+    const v = voices.find((x) => x.name === state.settings.voice) || voices[0];
+    const u = new SpeechSynthesisUtterance(show(text));
+    u.voice = v; u.lang = v.lang; u.rate = state.settings.rate;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  }
+  const speakBtn = (text, cls = '') => hasVoice()
+    ? h('button', { type: 'button', class: `speak ${cls}`, 'aria-label': `Listen: ${show(text)}`, onclick: () => speak(text) }, '🔊')
+    : null;
+
+  // ---------- Sound effects ----------
+  let actx = null;
+  function beep(good) {
+    if (!state.settings.sound) return;
+    actx = actx || new AudioContext();
+    const notes = good ? [660, 880] : [300, 220];
+    notes.forEach((f, i) => {
+      const o = actx.createOscillator(); const g = actx.createGain();
+      o.frequency.value = f; o.type = 'sine';
+      const t = actx.currentTime + i * 0.11;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+      o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 0.2);
+    });
+  }
+
+  // ---------- Header ----------
+  function renderStats() {
+    const done = LEVELS.filter((l) => stars(l.id) > 0).length;
+    $('#streakStat').replaceChildren('🔥 ', h('b', {}, streakNow()), ' day streak');
+    $('#xpStat').replaceChildren('⭐ ', h('b', {}, state.xp), ' XP');
+    $('#levelStat').replaceChildren('🏁 ', h('b', {}, done), ` / ${LESSON_COUNT} levels`);
+  }
+
+  // ---------- Home ----------
+  let lastFocusId = null;
+  function renderHome() {
+    quiz = null;
+    renderStats();
+    const nextIdx = LEVELS.findIndex((l, i) => isUnlocked(i) && stars(l.id) === 0);
+    const goal = state.settings.goal;
+    const tx = todayXp();
+    const pct = Math.min(100, Math.round((tx / goal) * 100));
+    const hero = h('section', { class: 'hero', 'aria-label': 'Today' },
+      h('div', {},
+        h('h1', {}, nextIdx === -1 ? '¡Felicidades! You finished every level.' : '¡Hola! Ready to learn?'),
+        nextIdx === -1
+          ? h('p', { class: 'note' }, 'Keep your Spanish sharp with "Practice weak words" or replay any level for more stars.')
+          : h('button', { type: 'button', class: 'btn primary big', id: 'continueBtn', onclick: () => openLevel(nextIdx) },
+            `Continue: ${LEVELS[nextIdx].title}`)),
+      h('div', { class: 'goal' },
+        h('div', { id: 'goalLabel' }, `Daily goal: ${tx} / ${goal} XP`, tx >= goal ? ' ✅' : ''),
+        h('div', { class: 'bar', role: 'progressbar', 'aria-labelledby': 'goalLabel', 'aria-valuemin': 0, 'aria-valuemax': goal, 'aria-valuenow': Math.min(tx, goal) },
+          h('span', { style: `width:${pct}%` }))));
+
+    const units = UNITS.map((u, ui) => {
+      const lv = LEVELS.map((l, i) => ({ l, i })).filter((x) => x.l.unit === ui);
+      const doneN = lv.filter((x) => stars(x.l.id) > 0).length;
+      return h('section', { class: 'unit', 'aria-labelledby': `unit${ui}` },
+        h('div', { class: 'unit-head' },
+          h('h2', { id: `unit${ui}` }, `Unit ${ui + 1}: ${u.title} `, h('span', { class: 'es', lang: 'es' }, `· ${u.es}`)),
+          h('span', { class: 'note' }, `${doneN} / ${lv.length} done`)),
+        h('p', {}, u.desc),
+        h('div', { class: 'tiles' }, lv.map(({ l, i }) => {
+          const open = isUnlocked(i);
+          const s = stars(l.id);
+          const label = `${l.kind === 'test' ? 'Unit test' : `Level ${i + 1}`}: ${l.title}. ${open ? (s ? `${s} of 3 stars` : 'Not done yet') : 'Locked'}`;
+          return h('button', {
+            type: 'button', id: `tile-${l.id}`, class: `tile ${l.kind === 'test' ? 'test' : ''} ${i === nextIdx ? 'next' : ''}`,
+            disabled: !open, 'aria-label': label, onclick: () => openLevel(i),
+          },
+          h('span', { class: 'num', 'aria-hidden': 'true' }, open ? (l.kind === 'test' ? '🏆 Unit test' : `Level ${i + 1}`) : '🔒 Locked'),
+          h('span', { class: 'name', 'aria-hidden': 'true' }, l.title),
+          h('span', { class: 'stars', 'aria-hidden': 'true' }, '★'.repeat(s) + '☆'.repeat(3 - s)));
+        })));
+    });
+    main.replaceChildren(h('div', { class: 'wrap' }, hero, units));
+    const back = lastFocusId && document.getElementById(lastFocusId);
+    if (back) { back.focus(); back.scrollIntoView({ block: 'center' }); } else main.focus();
+  }
+
+  // ---------- Level preview ----------
+  function openLevel(i) {
+    const l = LEVELS[i];
+    lastFocusId = `tile-${l.id}`;
+    const list = l.kind === 'lesson'
+      ? h('ul', { class: 'vocab', 'aria-label': 'Words in this level' }, l.items.map((it) =>
+        h('li', {}, speakBtn(it.es), h('div', {}, h('div', { lang: 'es' }, h('b', {}, show(it.es))), h('div', { class: 'en' }, it.en)))))
+      : h('p', {}, `${l.items.length} words and phrases from Unit ${l.unit + 1}. You get 15 questions.`);
+    main.replaceChildren(h('div', { class: 'wrap' }, h('div', { class: 'card' },
+      h('div', { class: 'kind' }, l.kind === 'test' ? `Unit ${l.unit + 1} · Test` : `Unit ${l.unit + 1} · Level ${i + 1}`),
+      h('h1', {}, l.title),
+      h('div', { class: 'tip' }, h('strong', {}, 'Tip: '), l.tip),
+      list,
+      h('div', { class: 'controls' },
+        h('button', { type: 'button', class: 'btn ghost', onclick: renderHome }, '← Back'),
+        h('button', { type: 'button', class: 'btn primary big', id: 'startBtn', onclick: () => startQuiz(l) }, 'Start')))));
+    main.focus();
+    $('#startBtn').focus();
+  }
+
+  // ---------- Quiz building ----------
+  let quiz = null;
+  const inLesson = () => !!quiz && !quiz.finished;
+  function distractors(item, pool, key, n = 3) {
+    const seen = new Set([key === 'es' ? show(item.es) : item.en]);
+    const out = [];
+    for (const src of pool) {
+      for (const it of shuffle(src.slice())) {
+        const v = key === 'es' ? show(it.es) : it.en;
+        if (!seen.has(v)) { seen.add(v); out.push(it); }
+        if (out.length >= n) return out;
+      }
+    }
+    return out;
+  }
+  function makeQuestion(type, item, pools) {
+    const q = { type, item };
+    if (type === 'mc_es_en' || type === 'listen') q.options = shuffle([item, ...distractors(item, pools, 'en')]);
+    if (type === 'mc_en_es') q.options = shuffle([item, ...distractors(item, pools, 'es')]);
+    if (type === 'build') {
+      const words = show(item.es).replace(/[¿?¡!.,]/g, '').split(/\s+/).filter(Boolean);
+      const extra = shuffle(pools[0].filter((x) => x !== item).flatMap((x) => show(x.es).replace(/[¿?¡!.,]/g, '').split(/\s+/)))
+        .filter((w) => !words.includes(w)).filter((w, i, a) => a.indexOf(w) === i).slice(0, 2);
+      let bank = shuffle([...words, ...extra]);
+      for (let tries = 0; tries < 5 && bank.join(' ') === words.join(' '); tries++) bank = shuffle(bank);
+      q.bank = bank;
+    }
+    return q;
+  }
+  function allowedTypes(item) {
+    const t = ['mc_es_en', 'mc_en_es', 'type'];
+    if (hasVoice()) t.push('listen');
+    if (show(item.es).split(/\s+/).length >= 3) t.push('build', 'build');
+    return t;
+  }
+  function startQuiz(level, practiceItems) {
+    const practice = !!practiceItems;
+    const unitItems = practice ? practiceItems : LEVELS.filter((l) => l.unit === level.unit && l.kind === 'lesson').flatMap((l) => l.items);
+    const allItems = LEVELS.filter((l) => l.kind === 'lesson').flatMap((l) => l.items);
+    const base = practice ? practiceItems : level.items;
+    const picked = shuffle(base.slice()).slice(0, level && level.kind === 'test' ? 15 : 12);
+    const pools = [base, unitItems, allItems];
+    const questions = picked.map((item, i) => {
+      // Ease in: the first two questions are always multiple choice.
+      const types = i < 2 ? ['mc_es_en', 'mc_en_es'] : allowedTypes(item);
+      return makeQuestion(types[Math.floor(Math.random() * types.length)], item, pools);
+    });
+    // One matching round in every lesson/test.
+    const pairPool = [];
+    for (const it of shuffle(base.slice())) {
+      if (!pairPool.some((p) => p.en === it.en || show(p.es) === show(it.es))) pairPool.push(it);
+      if (pairPool.length === 5) break;
+    }
+    if (pairPool.length >= 4) questions.splice(Math.min(3, questions.length), 0, { type: 'match', items: pairPool });
+    quiz = { level, practice, pools, questions, i: 0, total: 0, correct: 0, retried: new Set(), missed: [], xp: 0, answered: false };
+    renderQuestion();
+  }
+
+  // ---------- Quiz rendering ----------
+  const KIND_LABEL = {
+    mc_es_en: 'What does this mean?', mc_en_es: 'Pick the Spanish', listen: 'Listen and pick the meaning',
+    type: 'Type it in Spanish', build: 'Build the sentence in Spanish', match: 'Match the pairs',
+  };
+  let ui = {};
+  function renderQuestion() {
+    const q = quiz.questions[quiz.i];
+    quiz.answered = false;
+    ui = { selected: null };
+    const pct = Math.round((quiz.i / quiz.questions.length) * 100);
+    const top = h('div', { class: 'lesson-top' },
+      h('button', { type: 'button', class: 'btn ghost', onclick: quitQuiz, 'aria-label': 'Quit lesson' }, '✕ Quit'),
+      h('div', { class: 'bar', role: 'progressbar', 'aria-label': 'Lesson progress', 'aria-valuemin': 0, 'aria-valuemax': quiz.questions.length, 'aria-valuenow': quiz.i },
+        h('span', { style: `width:${pct}%` })),
+      h('span', { class: 'note' }, `${quiz.i + 1} / ${quiz.questions.length}`));
+    const card = h('div', { class: 'card', id: 'qcard' },
+      h('div', { class: 'kind' }, q.retry ? 'Try again · ' + KIND_LABEL[q.type] : KIND_LABEL[q.type]));
+    const controls = h('div', { class: 'controls', id: 'controls' });
+    const checkBtn = h('button', { type: 'button', class: 'btn primary big', id: 'checkBtn', onclick: check, disabled: q.type !== 'type' }, 'Check');
+
+    if (q.type === 'mc_es_en' || q.type === 'mc_en_es' || q.type === 'listen') {
+      if (q.type === 'mc_es_en') card.append(h('h1', { class: 'prompt' }, speakBtn(q.item.es), es(show(q.item.es))));
+      if (q.type === 'mc_en_es') card.append(h('h1', { class: 'prompt' }, q.item.en));
+      if (q.type === 'listen') {
+        card.append(h('div', { class: 'prompt' }, speakBtn(q.item.es, 'huge'), h('span', { class: 'note' }, 'Press the speaker (or Space) to hear it again.')));
+        setTimeout(() => speak(q.item.es), 250);
+      }
+      const opts = h('div', { class: 'options', role: 'group', 'aria-label': 'Answers' }, q.options.map((o, idx) => {
+        const label = q.type === 'mc_en_es' ? show(o.es) : o.en;
+        return h('button', {
+          type: 'button', class: 'opt', 'aria-pressed': 'false', 'data-idx': idx, lang: q.type === 'mc_en_es' ? 'es' : null,
+          onclick: (e) => selectOption(idx, e.currentTarget),
+        }, h('span', { class: 'key', 'aria-hidden': 'true' }, idx + 1), label);
+      }));
+      card.append(opts);
+      if (q.type === 'listen') controls.append(h('button', { type: 'button', class: 'btn ghost', onclick: cantListen }, "Can't listen now"));
+      else controls.append(h('span'));
+      controls.append(checkBtn);
+    } else if (q.type === 'type') {
+      card.append(h('h1', { class: 'prompt', id: 'typePrompt' }, q.item.en));
+      const input = h('input', { class: 'answer-input', id: 'answer', lang: 'es', autocomplete: 'off', spellcheck: 'false', 'aria-labelledby': 'typePrompt', placeholder: 'Escribe en español…' });
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); quiz.answered ? next() : check(); } });
+      card.append(input, h('div', { class: 'accents', role: 'group', 'aria-label': 'Insert special letter' },
+        ['á', 'é', 'í', 'ó', 'ú', 'ñ', 'ü', '¿', '¡'].map((ch) => h('button', { type: 'button', onclick: () => insertChar(input, ch), 'aria-label': `Insert ${ch}` }, ch))));
+      controls.append(h('span', { class: 'note' }, 'Accents count — but a missing accent only costs you a warning.'), checkBtn);
+      setTimeout(() => input.focus(), 0);
+    } else if (q.type === 'build') {
+      card.append(h('h1', { class: 'prompt' }, q.item.en));
+      ui.chosen = [];
+      const row = h('div', { class: 'build-row', id: 'buildRow', 'aria-label': 'Your sentence', role: 'group' });
+      const bank = h('div', { class: 'bank', id: 'bank', 'aria-label': 'Word bank', role: 'group' });
+      q.bank.forEach((w, idx) => bank.append(wordBtn(w, idx)));
+      card.append(row, bank);
+      controls.append(h('span', { class: 'note' }, 'Tap words in order. Tap a placed word to take it back.'), checkBtn);
+    } else if (q.type === 'match') {
+      renderMatch(q, card);
+      controls.append(h('span', { class: 'note' }, 'Pick a Spanish word, then its English meaning.'), h('span'));
+    }
+    card.append(controls);
+    main.replaceChildren(h('div', { class: 'wrap' }, top, card));
+    if (q.type !== 'type') { main.focus(); const first = card.querySelector('.opt, .word'); if (first) first.focus(); }
+  }
+  function insertChar(input, ch) {
+    const s = input.selectionStart ?? input.value.length; const e = input.selectionEnd ?? s;
+    input.value = input.value.slice(0, s) + ch + input.value.slice(e);
+    input.focus(); input.setSelectionRange(s + ch.length, s + ch.length);
+  }
+  function selectOption(idx, btn) {
+    if (quiz.answered) return;
+    ui.selected = idx;
+    document.querySelectorAll('#qcard .options .opt').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+    $('#checkBtn').disabled = false;
+  }
+  function wordBtn(w, idx) {
+    return h('button', { type: 'button', class: 'word', lang: 'es', 'data-idx': idx, onclick: (e) => moveWord(e.currentTarget) }, w);
+  }
+  function moveWord(btn) {
+    if (quiz.answered) return;
+    const row = $('#buildRow'); const bank = $('#bank');
+    const toRow = btn.parentElement === bank;
+    (toRow ? row : bank).append(btn);
+    btn.focus();
+    $('#checkBtn').disabled = row.children.length === 0;
+  }
+  function cantListen() {
+    const q = quiz.questions[quiz.i];
+    quiz.questions[quiz.i] = Object.assign(makeQuestion('mc_es_en', q.item, quiz.pools), { retry: q.retry });
+    renderQuestion();
+  }
+
+  function renderMatch(q, card) {
+    ui.match = { left: null, right: null, done: 0, mistakes: 0 };
+    const leftItems = shuffle(q.items.slice()); const rightItems = shuffle(q.items.slice());
+    const left = h('div', { class: 'col', role: 'group', 'aria-label': 'Spanish' });
+    const right = h('div', { class: 'col', role: 'group', 'aria-label': 'English' });
+    const pick = (side, it, btn) => {
+      const m = ui.match;
+      if (btn.classList.contains('done')) return;
+      card.querySelectorAll(`.match .col:${side === 'left' ? 'first' : 'last'}-child .opt`).forEach((b) => b.setAttribute('aria-pressed', 'false'));
+      btn.setAttribute('aria-pressed', 'true');
+      m[side] = { it, btn };
+      if (side === 'left') speak(it.es);
+      if (m.left && m.right) {
+        const L = m.left; const R = m.right;
+        m.left = m.right = null;
+        L.btn.setAttribute('aria-pressed', 'false'); R.btn.setAttribute('aria-pressed', 'false');
+        if (L.it === R.it) {
+          [L.btn, R.btn].forEach((b) => { b.classList.add('done'); b.disabled = true; });
+          m.done++; beep(true); announce(`Match: ${show(L.it.es)} means ${L.it.en}`);
+          const nextBtn = card.querySelector('.match .opt:not(.done)');
+          if (nextBtn) nextBtn.focus();
+          if (m.done === q.items.length) finishAnswer(m.mistakes === 0, null, m.mistakes === 0 ? 'All pairs matched!' : `All matched — ${m.mistakes} mistake${m.mistakes > 1 ? 's' : ''}.`);
+        } else {
+          m.mistakes++; beep(false); announce('Not a match. Try again.');
+          [L.btn, R.btn].forEach((b) => { b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 500); });
+        }
+      }
+    };
+    leftItems.forEach((it) => left.append(h('button', { type: 'button', class: 'opt', lang: 'es', 'aria-pressed': 'false', onclick: (e) => pick('left', it, e.currentTarget) }, show(it.es))));
+    rightItems.forEach((it) => right.append(h('button', { type: 'button', class: 'opt', 'aria-pressed': 'false', onclick: (e) => pick('right', it, e.currentTarget) }, it.en)));
+    card.append(h('div', { class: 'match' }, left, right));
+  }
+
+  // ---------- Grading ----------
+  function check() {
+    if (quiz.answered) return;
+    const q = quiz.questions[quiz.i];
+    let result = 'wrong';
+    if (q.options) {
+      if (ui.selected == null) return;
+      result = q.options[ui.selected] === q.item ? 'exact' : 'wrong';
+      document.querySelectorAll('#qcard .options .opt').forEach((b, idx) => {
+        b.disabled = true;
+        if (q.options[idx] === q.item) b.classList.add('right');
+        else if (idx === ui.selected) b.classList.add('wrong');
+      });
+    } else if (q.type === 'type') {
+      const input = $('#answer');
+      if (!input.value.trim()) { input.focus(); return; }
+      result = checkSpanish(input.value, q.item.es);
+      input.readOnly = true;
+    } else if (q.type === 'build') {
+      const said = [...$('#buildRow').children].map((b) => b.textContent).join(' ');
+      result = checkSpanish(said, q.item.es) === 'wrong' ? 'wrong' : 'exact';
+    }
+    const ok = result !== 'wrong';
+    let note = null;
+    if (result === 'accent') note = 'Almost perfect — watch the accents:';
+    finishAnswer(ok, q.item, note, result === 'accent');
+  }
+
+  function finishAnswer(ok, item, note, accentWarn) {
+    const q = quiz.questions[quiz.i];
+    quiz.answered = true;
+    beep(ok);
+    if (!q.retry) { quiz.total++; if (ok) quiz.correct++; }
+    if (item) {
+      const w = state.words[item.es] || (state.words[item.es] = { r: 0, w: 0 });
+      if (ok) w.r++; else w.w++;
+      if (!ok) {
+        if (!quiz.missed.includes(item)) quiz.missed.push(item);
+        if (!quiz.retried.has(item)) {
+          quiz.retried.add(item);
+          const t = show(item.es).split(/\s+/).length >= 3 ? 'build' : 'mc_en_es';
+          quiz.questions.push(Object.assign(makeQuestion(t, item, quiz.pools), { retry: true }));
+        }
+      }
+    }
+    quiz.xp += ok ? (q.retry ? 3 : quiz.practice ? 5 : 10) : 0;
+
+    const fb = h('div', { class: `feedback ${ok ? 'good' : 'bad'}`, role: 'status' });
+    const text = h('div', {});
+    let spoken;
+    if (q.type === 'match') {
+      text.append(h('div', { class: 'title' }, ok ? '¡Perfecto!' : 'Done!'), h('div', {}, note));
+      spoken = note;
+    } else {
+      const title = ok ? (accentWarn ? 'Correct!' : pickPraise()) : 'Not quite.';
+      text.append(h('div', { class: 'title' }, title));
+      if (accentWarn) text.append(h('div', {}, note, ' ', es(h('b', {}, show(item.es)))));
+      if (!ok) text.append(h('div', {}, 'Correct answer: ', es(h('b', {}, show(item.es))), ` — ${item.en}`));
+      else if (!accentWarn) text.append(h('div', {}, es(show(item.es)), ` = ${item.en}`));
+      spoken = ok ? `${title} ${show(item.es)} means ${item.en}` : `Not quite. The answer is ${show(item.es)}, ${item.en}`;
+      if (ok || q.type !== 'listen') setTimeout(() => speak(item.es), 150);
+    }
+    fb.append(text, h('button', { type: 'button', class: 'btn primary big', id: 'nextBtn', onclick: next }, 'Continue'));
+    const controls = $('#controls');
+    controls.replaceWith(fb);
+    announce(spoken);
+    $('#nextBtn').focus();
+  }
+  const PRAISE = ['¡Muy bien!', '¡Excelente!', '¡Perfecto!', '¡Eso es!', '¡Bien hecho!', '¡Genial!'];
+  const pickPraise = () => PRAISE[Math.floor(Math.random() * PRAISE.length)];
+
+  function next() {
+    if (!quiz || !quiz.answered) return;
+    quiz.i++;
+    if (quiz.i >= quiz.questions.length) finishQuiz(); else renderQuestion();
+  }
+  function quitQuiz() {
+    if (quiz && quiz.i > 0 && !confirm('Quit this lesson? Your progress in it will be lost.')) return;
+    renderHome();
+  }
+
+  // ---------- Results ----------
+  function finishQuiz() {
+    quiz.finished = true;
+    const acc = quiz.total ? quiz.correct / quiz.total : 0;
+    const L = quiz.level;
+    let s = 0;
+    if (!quiz.practice) {
+      if (L.kind === 'test') s = acc >= 0.95 ? 3 : acc >= 0.88 ? 2 : acc >= 0.8 ? 1 : 0;
+      else s = acc >= 0.95 ? 3 : acc >= 0.8 ? 2 : acc >= 0.6 ? 1 : 0;
+    }
+    let xp = quiz.xp + s * 5;
+    if (L && L.kind === 'test' && s) xp = Math.round(xp * 1.5);
+    const prev = L ? stars(L.id) : 0;
+    if (L && !quiz.practice) {
+      const rec = state.levels[L.id] || { stars: 0, best: 0, plays: 0 };
+      rec.stars = Math.max(rec.stars, s); rec.best = Math.max(rec.best, Math.round(acc * 100)); rec.plays++;
+      state.levels[L.id] = rec;
+    }
+    state.xp += xp;
+    const today = dayKey();
+    if (state.daily.date !== today) state.daily = { date: today, xp: 0 };
+    state.daily.xp += xp;
+    if (state.streak.last !== today) {
+      state.streak.count = state.streak.last === yesterdayKey() ? state.streak.count + 1 : 1;
+      state.streak.last = today;
+    }
+    save();
+    renderStats();
+
+    const idx = L ? LEVELS.indexOf(L) : -1;
+    const passed = quiz.practice || s >= 1;
+    const nextIdx = idx >= 0 && idx + 1 < LEVELS.length && isUnlocked(idx + 1) ? idx + 1 : -1;
+    const headline = quiz.practice ? 'Practice complete!'
+      : s === 3 ? '¡Perfecto! Three stars!' : s >= 1 ? '¡Bien hecho! Level passed.'
+        : L.kind === 'test' ? 'Not passed yet — you need 80%.' : 'Not passed yet — you need 60%.';
+    const card = h('div', { class: 'card' },
+      h('h1', {}, headline),
+      quiz.practice ? null : h('div', { class: 'result-stars', 'aria-label': `${s} of 3 stars` }, '★'.repeat(s) + '☆'.repeat(3 - s)),
+      h('div', { class: 'result-grid' },
+        h('div', {}, h('b', {}, `${Math.round(acc * 100)}%`), 'accuracy'),
+        h('div', {}, h('b', {}, `+${xp}`), 'XP earned'),
+        h('div', {}, h('b', {}, streakNow()), 'day streak')),
+      !quiz.practice && prev === 0 && s > 0 && nextIdx > 0 ? h('p', {}, '🔓 New level unlocked: ', h('b', {}, LEVELS[nextIdx].title)) : null,
+      quiz.missed.length ? h('div', {}, h('h2', {}, 'Words to review'),
+        h('ul', { class: 'missed' }, quiz.missed.map((it) => h('li', {}, es(h('b', {}, show(it.es))), ` — ${it.en}`)))) : null,
+      h('div', { class: 'controls' },
+        h('button', { type: 'button', class: 'btn ghost', onclick: renderHome }, 'Home'),
+        h('div', { style: 'display:flex;gap:10px' },
+          h('button', { type: 'button', class: 'btn', onclick: () => (quiz.practice ? startPractice() : startQuiz(L)) }, quiz.practice ? 'Practice again' : 'Try again'),
+          passed && nextIdx > 0 ? h('button', { type: 'button', class: 'btn primary big', id: 'nextLevelBtn', onclick: () => openLevel(nextIdx) }, 'Next level →') : null)));
+    main.replaceChildren(h('div', { class: 'wrap' }, card));
+    announce(`${headline} ${Math.round(acc * 100)} percent. ${xp} XP earned.`);
+    main.focus();
+    const nb = $('#nextLevelBtn'); if (nb) nb.focus();
+  }
+
+  // ---------- Practice ----------
+  function startPractice() {
+    const played = LEVELS.filter((l) => l.kind === 'lesson' && state.levels[l.id]).flatMap((l) => l.items);
+    if (played.length < 4) {
+      main.replaceChildren(h('div', { class: 'wrap' }, h('div', { class: 'card' },
+        h('h1', {}, 'Nothing to practice yet'),
+        h('p', {}, 'Finish a level or two first. Practice mixes the words you have missed most.'),
+        h('button', { type: 'button', class: 'btn primary', onclick: renderHome }, 'Back home'))));
+      main.focus();
+      return;
+    }
+    const score = (it) => { const w = state.words[it.es] || { r: 0, w: 0 }; return w.w * 2 - w.r + Math.random() * 1.5; };
+    const items = played.slice().sort((a, b) => score(b) - score(a)).slice(0, 10);
+    startQuiz({ id: 'practice', unit: -1, kind: 'practice', title: 'Practice' }, items);
+  }
+
+  // ---------- Settings ----------
+  function fillVoiceSelect() {
+    const sel = $('#setVoice');
+    sel.replaceChildren(...voices.map((v) => h('option', { value: v.name }, `${v.name} (${v.lang})`)));
+    if (state.settings.voice) sel.value = state.settings.voice;
+    $('#voiceBox').hidden = !hasVoice();
+    $('#noVoice').hidden = hasVoice();
+  }
+  function openSettings() {
+    const s = state.settings;
+    $('#setSound').checked = s.sound; $('#setUnlock').checked = s.unlockAll;
+    $('#setGoal').value = String(s.goal); $('#setRate').value = String(s.rate);
+    $('#rateVal').textContent = `${s.rate}×`;
+    fillVoiceSelect();
+    $('#settings').showModal();
+  }
+  function wireSettings() {
+    const s = () => state.settings;
+    $('#setSound').addEventListener('change', (e) => { s().sound = e.target.checked; save(); });
+    $('#setUnlock').addEventListener('change', (e) => { s().unlockAll = e.target.checked; save(); });
+    $('#setGoal').addEventListener('change', (e) => { s().goal = Number(e.target.value); save(); });
+    $('#setVoice').addEventListener('change', (e) => { s().voice = e.target.value; save(); });
+    $('#setRate').addEventListener('input', (e) => { s().rate = Number(e.target.value); $('#rateVal').textContent = `${s().rate}×`; save(); });
+    $('#testVoice').addEventListener('click', () => speak('¡Hola! Vamos a aprender español.'));
+    $('#resetBtn').addEventListener('click', () => {
+      if (!confirm('Erase ALL progress, XP and streak? This cannot be undone.')) return;
+      const keep = state.settings;
+      state = structuredClone(DEFAULT); state.settings = keep; save();
+      $('#settings').close();
+    });
+    $('#settings').addEventListener('close', () => { if (!inLesson()) renderHome(); });
+  }
+
+  // ---------- Keyboard ----------
+  document.addEventListener('keydown', (e) => {
+    if (!inLesson() || $('#settings').open) return;
+    const q = quiz.questions[quiz.i];
+    const typing = e.target.tagName === 'INPUT';
+    if (e.key === 'Enter' && !typing && e.target.tagName !== 'BUTTON') { e.preventDefault(); quiz.answered ? next() : check(); return; }
+    if (e.key === 'Enter' && e.target.tagName === 'BUTTON' && !quiz.answered && q.options && e.target.classList.contains('opt') && ui.selected != null
+        && e.target.getAttribute('aria-pressed') === 'true') { e.preventDefault(); check(); return; }
+    if (typing) return;
+    if (q && q.options && !quiz.answered && /^[1-4]$/.test(e.key)) {
+      const btn = document.querySelector(`#qcard .options .opt[data-idx="${Number(e.key) - 1}"]`);
+      if (btn) { selectOption(Number(e.key) - 1, btn); btn.focus(); }
+    }
+    if (q && q.type === 'listen' && e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); speak(q.item.es); }
+  });
+
+  // ---------- Boot ----------
+  async function boot() {
+    const saved = await window.vamos.load();
+    if (saved) {
+      state = Object.assign(structuredClone(DEFAULT), saved);
+      state.settings = Object.assign({}, DEFAULT.settings, saved.settings || {});
+    }
+    $('#homeBtn').addEventListener('click', () => { if (!inLesson() || confirm('Leave this lesson? Your progress in it will be lost.')) renderHome(); });
+    $('#practiceBtn').addEventListener('click', () => { if (!inLesson() || confirm('Leave this lesson? Your progress in it will be lost.')) startPractice(); });
+    $('#settingsBtn').addEventListener('click', openSettings);
+    wireSettings();
+    if ('speechSynthesis' in window) { speechSynthesis.onvoiceschanged = loadVoices; loadVoices(); }
+    renderHome();
+  }
+
+  // Test hooks for the automated smoke test only.
+  if (new URLSearchParams(location.search).get('smoke') === '1') {
+    window.__vamos = {
+      LEVELS, get state() { return state; }, get quiz() { return quiz; }, openLevel, startQuiz, renderHome,
+      // Answer the current question correctly (or wrongly), then press Continue.
+      answer(correct) {
+        const q = quiz.questions[quiz.i];
+        if (q.type === 'match') {
+          for (const it of q.items) {
+            const btns = [...document.querySelectorAll('.match .opt:not(.done)')];
+            const l = btns.find((b) => b.textContent === show(it.es)); const r = btns.find((b) => b.textContent === it.en && b !== l);
+            l.click(); r.click();
+          }
+        } else if (q.options) {
+          const idx = correct ? q.options.indexOf(q.item) : q.options.findIndex((o) => o !== q.item);
+          document.querySelector(`#qcard .opt[data-idx="${idx}"]`).click(); check();
+        } else if (q.type === 'type') {
+          $('#answer').value = correct ? show(q.item.es) : 'xyz'; check();
+        } else if (q.type === 'build') {
+          const words = show(q.item.es).replace(/[¿?¡!.,]/g, '').split(/\s+/);
+          const bank = () => [...document.querySelectorAll('#bank .word')];
+          if (correct) words.forEach((w) => bank().find((b) => b.textContent === w).click()); else bank()[0].click();
+          check();
+        }
+        return q.type;
+      },
+      next,
+    };
+  }
+  boot();
+})();
