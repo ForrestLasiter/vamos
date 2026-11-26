@@ -37,6 +37,9 @@ const appSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf
 const metaBlock = appSrc.slice(appSrc.indexOf('const UNIT_META = ['), appSrc.indexOf('];', appSrc.indexOf('const UNIT_META = [')));
 const metaCount = (metaBlock.match(/\['[^']+', '#[0-9a-f]{6}'\]/g) || []).length;
 if (metaCount < units.length) bad(`UNIT_META in app.js has ${metaCount} icons but there are ${units.length} units`);
+const icons = [...metaBlock.matchAll(/\['([^']+)', '#/g)].map((m) => m[1].replace(/️/g, ''));
+const dupIcons = icons.filter((x, i) => icons.indexOf(x) !== i);
+if (dupIcons.length) bad(`UNIT_META reuses icons: ${dupIcons.join(' ')}`);
 console.log(`${units.length} units, ${levels} levels (incl. unit tests), ${items} words/phrases`);
 if (problems) { console.log(`${problems} problem(s)`); process.exit(1); } else console.log('content OK');
 
