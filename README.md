@@ -16,10 +16,11 @@ A desktop app (Electron) for learning Spanish, level by level.
 Double-click **`Start Vamos.cmd`**, or run `npm start`.
 
 ## Hear the Spanish
-Listening questions need a Spanish voice in Windows: Settings → Time & language → Speech → Add voices → "Español (México)" or "Español (España)". Restart Vamos afterwards.
+Every word, phrase and story line has a built-in recording (a Mexican-Spanish voice), so listening questions and the 🔊 buttons work out of the box — no setup. If you install a Windows Spanish voice (Settings → Time & language → Speech → Add voices), you can switch to it in Vamos → Settings.
 
 ## For developers
 - `npm run validate` — checks the course content in `src/levels.js`.
 - `npm run smoke` — plays through levels in a hidden window, saves screenshots to `out/`.
 - `npm run dist` — builds a Windows installer into `dist/`.
+- `node scripts/make-audio.js` — records any new words/story lines (needs Piper + the `es_MX-claude-high` voice in `../vamos-tools`, and ffmpeg). `npm run validate` fails if a line has no recording.
 - Add content by adding levels to `src/levels.js` (`[Spanish, English]` pairs; `/` separates accepted Spanish alternatives).

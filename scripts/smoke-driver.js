@@ -96,6 +96,22 @@ module.exports = function drive(win, app) {
       check(await js(`__vamos.state.stories[0].best === 3`), 'story score saved (3/3)');
       check(await js(`!!__vamos.state.badges.reader`), 'Bookworm badge awarded');
       await shot('16-story-done');
+      // Recorded audio: clips load and decode; listening questions are back.
+      check(await js(`Object.keys(__vamos.AUDIO).length > 1000`), 'recorded audio index loaded');
+      const dur = await js(`new Promise((res) => { const a = new Audio('audio/' + __vamos.AUDIO['buenos días'] + '.ogg'); a.oncanplaythrough = () => res(a.duration); a.onerror = () => res(-1); a.load(); })`);
+      check(dur > 0.3, `clip decodes (buenos días = ${Number(dur).toFixed(2)}s)`);
+      check(await js(`__vamos.canSay('hola')`), 'listening available without a Windows voice');
+      await js(`__vamos.openStory(0)`);
+      check(await js(`[...document.querySelectorAll('button')].some((b) => b.textContent.includes('Read it to me'))`), 'story has Read it to me');
+      check(await js(`document.querySelectorAll('.story .speak').length === __vamos.STORIES[0].lines.length`), 'every story line has a speaker button');
+      let listenSeen = false;
+      for (let tries = 0; tries < 6 && !listenSeen; tries++) {
+        await js(`__vamos.startQuiz(__vamos.LEVELS[0])`);
+        listenSeen = await js(`__vamos.quiz.questions.some((q) => q.type === 'listen')`);
+      }
+      check(listenSeen, 'listening questions appear in lessons');
+      await js(`__vamos.renderHome(); __vamos.startQuiz(__vamos.LEVELS[0]); __vamos.quiz.i = __vamos.quiz.questions.findIndex((x) => x.type === 'listen'); __vamos.renderQuestionForTest()`);
+      await shot('17-listen');
       check(errors.length === 0, 'no console errors' + (errors.length ? ': ' + [...new Set(errors)].join(' | ').slice(0, 600) : ''));
       console.log('Spanish voices:', await js(`speechSynthesis.getVoices().filter(v=>v.lang.startsWith('es')).map(v=>v.name).join(', ') || 'none'`));
       console.log('SMOKE PASS'); app.exit(0);

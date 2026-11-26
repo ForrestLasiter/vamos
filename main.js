@@ -43,7 +43,7 @@ function createWindow() {
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: !SMOKE,
+      contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: !SMOKE, autoplayPolicy: 'no-user-gesture-required',
     },
   });
   win.loadFile(path.join(__dirname, 'src', 'index.html'), SMOKE ? { query: { smoke: '1' } } : undefined);

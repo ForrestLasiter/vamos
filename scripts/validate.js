@@ -42,3 +42,12 @@ stories.forEach((st, i) => {
 });
 if (new Set(stories.map((s) => s.unit)).size !== units.length) { sp++; console.log('  ✗ not exactly one story per unit'); }
 console.log(`${stories.length} stories`); if (sp) process.exit(1); else console.log('stories OK');
+
+// Recorded audio coverage
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'audio', 'index.js'), 'utf8'), ctx);
+const audio = ctx.window.VAMOS_AUDIO; const need = new Set();
+for (const u of units) for (const l of u.levels) for (const [s] of l.items) need.add(s.split('/')[0]);
+for (const st of stories) { need.add(st.es); for (const [s] of st.lines) need.add(s); }
+const missing = [...need].filter((t) => !audio[t] || !fs.existsSync(path.join(__dirname, '..', 'src', 'audio', audio[t] + '.ogg')));
+console.log(`${need.size - missing.length} / ${need.size} texts have recorded audio`);
+if (missing.length) { console.log('  ✗ missing audio (run: node scripts/make-audio.js):', missing.slice(0, 10).join(' | ')); process.exit(1); } else console.log('audio OK');

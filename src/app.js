@@ -77,20 +77,49 @@
   const es = (text) => h('span', { lang: 'es' }, text);
 
   // ---------- Speech ----------
+  // Default: the built-in recorded voice (src/audio, made by scripts/make-audio.js).
+  // A Windows Spanish voice can be picked in Settings, and is the fallback for text with no recording.
+  const AUDIO = window.VAMOS_AUDIO || {};
   let voices = [];
+  let player = null;
+  let seqToken = 0;
   function loadVoices() {
     voices = speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith('es'));
     fillVoiceSelect();
   }
-  const hasVoice = () => voices.length > 0;
-  function speak(text) {
-    if (!hasVoice()) return;
-    const v = voices.find((x) => x.name === state.settings.voice) || voices[0];
-    const u = new SpeechSynthesisUtterance(show(text));
-    u.voice = v; u.lang = v.lang; u.rate = state.settings.rate;
-    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  const systemVoice = () => voices.find((x) => x.name === state.settings.voice) || null;
+  const canSay = (text) => !!AUDIO[show(text)] || voices.length > 0;
+  const hasVoice = () => Object.keys(AUDIO).length > 0 || voices.length > 0;
+  function stopSpeech() {
+    seqToken++;
+    if (player) { player.onended = null; player.pause(); player = null; }
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
   }
-  const speakBtn = (text, cls = '') => hasVoice()
+  function playOne(text, onend) {
+    const t = show(text);
+    const sys = systemVoice();
+    if (AUDIO[t] && !sys) {
+      player = new Audio(`audio/${AUDIO[t]}.ogg`);
+      player.playbackRate = state.settings.rate; player.preservesPitch = true;
+      player.onended = onend || null;
+      player.play().catch(() => {});
+      return;
+    }
+    const v = sys || voices[0];
+    if (!v) { if (AUDIO[t]) { player = new Audio(`audio/${AUDIO[t]}.ogg`); player.onended = onend || null; player.play().catch(() => {}); } return; }
+    const u = new SpeechSynthesisUtterance(t);
+    u.voice = v; u.lang = v.lang; u.rate = state.settings.rate;
+    if (onend) u.onend = onend;
+    speechSynthesis.speak(u);
+  }
+  function speak(text) { stopSpeech(); playOne(text); }
+  function speakSeq(texts) {
+    stopSpeech();
+    const tok = seqToken; let i = 0;
+    const next = () => { if (tok !== seqToken || i >= texts.length) return; playOne(texts[i++], () => setTimeout(next, 350)); };
+    next();
+  }
+  const speakBtn = (text, cls = '') => canSay(text)
     ? h('button', { type: 'button', class: `speak ${cls}`, 'aria-label': `Listen: ${show(text)}`, onclick: () => speak(text) }, '🔊')
     : null;
 
@@ -218,7 +247,7 @@
   }
   function allowedTypes(item) {
     const t = ['mc_es_en', 'mc_en_es', 'type'];
-    if (hasVoice()) t.push('listen');
+    if (canSay(item.es)) t.push('listen');
     if (show(item.es).split(/\s+/).length >= 3) t.push('build', 'build');
     return t;
   }
@@ -255,6 +284,7 @@
   };
   let ui = {};
   function renderQuestion() {
+    stopSpeech();
     const q = quiz.questions[quiz.i];
     quiz.answered = false;
     ui = { selected: null };
@@ -665,7 +695,7 @@
       lines.querySelectorAll('.story-en').forEach((p) => { p.hidden = !on; });
       lines.querySelectorAll('[aria-controls]').forEach((b) => b.setAttribute('aria-expanded', String(on)));
     } }, 'Show all English');
-    const readAll = hasVoice() ? h('button', { type: 'button', class: 'btn ghost', onclick: () => speak(st.lines.map((l) => l[0]).join(' ')) }, '🔊 Read it to me') : null;
+    const readAll = st.lines.every((l) => canSay(l[0])) ? h('button', { type: 'button', class: 'btn ghost', onclick: () => speakSeq(st.lines.map((l) => l[0])) }, '🔊 Read it to me') : null;
     main.replaceChildren(h('div', { class: 'wrap' }, h('div', { class: 'card' },
       h('div', { class: 'kind' }, `Story ${i + 1} · Unit ${st.unit}`),
       h('h1', {}, h('span', { lang: 'es' }, st.es)),
@@ -757,8 +787,8 @@
   // ---------- Settings ----------
   function fillVoiceSelect() {
     const sel = $('#setVoice');
-    sel.replaceChildren(...voices.map((v) => h('option', { value: v.name }, `${v.name} (${v.lang})`)));
-    if (state.settings.voice) sel.value = state.settings.voice;
+    sel.replaceChildren(h('option', { value: '' }, 'Built-in recorded voice (Mexican Spanish)'), ...voices.map((v) => h('option', { value: v.name }, `Windows: ${v.name} (${v.lang})`)));
+    sel.value = systemVoice() ? state.settings.voice : '';
     $('#voiceBox').hidden = !hasVoice();
     $('#noVoice').hidden = hasVoice();
   }
@@ -777,7 +807,7 @@
     $('#setGoal').addEventListener('change', (e) => { s().goal = Number(e.target.value); save(); });
     $('#setVoice').addEventListener('change', (e) => { s().voice = e.target.value; save(); });
     $('#setRate').addEventListener('input', (e) => { s().rate = Number(e.target.value); $('#rateVal').textContent = `${s().rate}×`; save(); });
-    $('#testVoice').addEventListener('click', () => speak('¡Hola! Vamos a aprender español.'));
+    $('#testVoice').addEventListener('click', () => speak('¿cómo estás?'));
     $('#resetBtn').addEventListener('click', () => {
       if (!confirm('Erase ALL progress, XP and streak? This cannot be undone.')) return;
       const keep = state.settings;
@@ -829,7 +859,7 @@
   // Test hooks for the automated smoke test only.
   if (new URLSearchParams(location.search).get('smoke') === '1') {
     window.__vamos = {
-      LEVELS, BADGES, STORIES, renderStories, openStory, startStoryQuiz, startReview, renderGym, startGym, renderStatsPage, dueItems, get state() { return state; }, get quiz() { return quiz; }, openLevel, startQuiz, renderHome,
+      AUDIO, canSay, renderQuestionForTest: () => renderQuestion(), LEVELS, BADGES, STORIES, renderStories, openStory, startStoryQuiz, startReview, renderGym, startGym, renderStatsPage, dueItems, get state() { return state; }, get quiz() { return quiz; }, openLevel, startQuiz, renderHome,
       // Answer the current question correctly (or wrongly), then press Continue.
       answer(correct) {
         const q = quiz.questions[quiz.i];

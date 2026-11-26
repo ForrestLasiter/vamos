@@ -24,7 +24,9 @@
 - Private GitHub backup: ForrestLasiter/vamos.
 - **Stories**: 20 reading stories (one per unit, unlocked by finishing a level in that unit), English per line or all at once, read-aloud when a Spanish voice exists, 3 questions each, 3 new badges.
 
+## v0.4.0 — done (2026-11-26)
+- **Recorded audio**: 1,078 clips (3.6 MB, Opus) made offline with Piper TTS, voice es_MX-claude-high (Apache-2.0). Listening works with no Windows voice; a Windows voice is optional in Settings. Story "Read it to me" plays line by line.
+
 ## Later ideas
-- Bundled recorded audio so listening works without installing a Windows Spanish voice.
 - Speaking practice (microphone).
-- In-app updater (like StackDojo) — needs releases on the GitHub repo.
+- In-app updater — deferred (2026-11-26) until the app is finished. The code repo is private, so updates will need a public releases-only repo or another host; decide then.
