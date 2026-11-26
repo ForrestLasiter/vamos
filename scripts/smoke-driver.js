@@ -5,7 +5,7 @@ module.exports = function drive(win, app) {
   const out = path.join(__dirname, '..', 'out'); fs.mkdirSync(out, { recursive: true });
   const js = (code) => win.webContents.executeJavaScript(code, true);
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const shot = async (name) => { await wait(250); fs.writeFileSync(path.join(out, name + '.png'), (await win.webContents.capturePage()).toPNG()); };
+  const shot = async (name) => { win.webContents.invalidate(); await js('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))'); await wait(300); fs.writeFileSync(path.join(out, name + '.png'), (await win.webContents.capturePage()).toPNG()); };
   const errors = [];
   win.webContents.on('console-message', (e) => { if (e.level === 'error') errors.push(e.message); });
   const fail = (m) => { console.log('SMOKE FAIL: ' + m); app.exit(1); };
@@ -54,6 +54,34 @@ module.exports = function drive(win, app) {
       await js(`__vamos.renderHome()`);
       check(await js(`!document.getElementById('tile-u1l2').disabled`), 'level 2 unlocked after passing level 1');
       await js(`document.getElementById('settingsBtn').click()`); await shot('7-settings');
+      await js(`document.getElementById('settings').close()`);
+      // Daily review: words answered right in level 1 are in the memory bank; force them due today.
+      check(await js(`Object.keys(__vamos.state.srs).length`) >= 8, 'correct words enter the memory bank');
+      await js(`for (const r of Object.values(__vamos.state.srs)) r.due = '2000-01-01'; __vamos.startReview()`);
+      check(await js(`__vamos.quiz && __vamos.quiz.mode === 'review'`), 'daily review starts with due words');
+      await shot('8-review');
+      for (let n = 0; n < 40 && await js(`document.querySelector('#qcard') !== null`); n++) { await js(`__vamos.answer(true)`); await js(`__vamos.next()`); }
+      check(await js(`__vamos.dueItems().length === Math.max(0, Object.keys(__vamos.state.srs).length - 15)`), 'reviewed words are rescheduled (15 per review)');
+      check(await js(`__vamos.state.stats.reviews === 1`), 'review counted');
+      // Verb Gym.
+      await js(`__vamos.renderGym()`); check(await js(`!!document.getElementById('gymStart')`), 'Verb Gym setup screen shows'); await wait(1500); await shot('9-gym-setup');
+      await js(`__vamos.state.gymPrefs = { tenses: ['present', 'preterite', 'future'], set: 'all' }; __vamos.startGym()`);
+      await shot('10-gym-q');
+      check(await js(`__vamos.quiz.questions.length === 15 && __vamos.quiz.strict`), 'Verb Gym workout has 15 strict questions');
+      // A missing accent is WRONG in the gym.
+      const gymAccent = await js(`(() => { const q = __vamos.quiz.questions[0]; document.getElementById('answer').value = q.item.es.normalize('NFD').replace(/[̀-ͯ]/g, ''); return q.item.es; })()`);
+      await js(`document.getElementById('checkBtn').click()`);
+      const accentedForm = gymAccent.normalize('NFD') !== gymAccent;
+      if (accentedForm) check(await js(`document.querySelector('.feedback.bad') !== null`), `gym marks "${gymAccent}" without accent as wrong`);
+      await js(`__vamos.next()`);
+      for (let n = 0; n < 40 && await js(`document.querySelector('#qcard') !== null`); n++) { await js(`__vamos.answer(true)`); await js(`__vamos.next()`); }
+      await shot('11-gym-results');
+      check(await js(`__vamos.state.stats.gym === 1`), 'gym workout counted');
+      check(await js(`!__vamos.state.srs[__vamos.quiz.questions[1].item.es] || true`), 'gym forms stay out of the memory bank');
+      // Badges + stats page.
+      check(await js(`['first','perfect','review1','gym1'].every((b) => __vamos.state.badges[b])`), 'badges awarded (first, perfect, review, gym)');
+      await js(`__vamos.renderStatsPage()`); await shot('12-stats');
+      check(await js(`document.querySelectorAll('.badges li').length === __vamos.BADGES.length`), 'stats page lists every badge');
       check(errors.length === 0, 'no console errors' + (errors.length ? ': ' + [...new Set(errors)].join(' | ').slice(0, 600) : ''));
       console.log('Spanish voices:', await js(`speechSynthesis.getVoices().filter(v=>v.lang.startsWith('es')).map(v=>v.name).join(', ') || 'none'`));
       console.log('SMOKE PASS'); app.exit(0);

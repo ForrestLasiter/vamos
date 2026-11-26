@@ -3,7 +3,7 @@
 ## v0.1.0 — done (2026-11-25)
 12 units / 72 levels, 6 question types, stars, XP, streak, daily goal, practice weak words, settings, Windows installer.
 
-## v0.2.0 — in progress
+## v0.2.0 — done (2026-11-25)
 1. **Accessibility (WCAG 2.1 AA)** — measured contrast, right/wrong never shown by color alone, progress bars announce text, lighter control borders.
 2. **Polish** — real app icon; window remembers its size and position.
 3. **More levels: Units 13–20** (+40 lessons, +8 unit tests → 120 levels)

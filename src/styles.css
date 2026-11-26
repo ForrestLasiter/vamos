@@ -121,3 +121,20 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 @media (max-width: 760px) { .options, .match { grid-template-columns: 1fr; } .stats { display: none; } }
+
+/* v0.2 */
+.actions .btn { padding: 8px 12px; }
+.review-hero { width: 100%; margin-bottom: 10px; }
+.gym-set { border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; margin: 0 0 14px; display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.gym-set legend { font-weight: 700; padding: 0 6px; }
+.gym-set .row { display: flex; gap: 8px; align-items: center; }
+input[type=radio] { width: 18px; height: 18px; accent-color: var(--accent); }
+.gym-table { margin: 6px 0 4px; }
+.gym-table summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+.gym-en { font-size: 18px; }
+.gym-who { color: var(--accent); }
+.gym-tense { color: var(--focus); }
+.badges { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.badges li { display: flex; gap: 12px; align-items: center; background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.badges li.got { border-color: var(--accent); }
+.badge-icon { font-size: 28px; }

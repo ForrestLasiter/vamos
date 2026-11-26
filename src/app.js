@@ -15,10 +15,14 @@
     });
   });
   const LESSON_COUNT = LEVELS.length;
+  const ITEM_BY_ES = new Map(LEVELS.filter((l) => l.kind === 'lesson').flatMap((l) => l.items.map((it) => [it.es, it])));
+  // Spaced repetition: after each correct review a word waits longer before it comes back.
+  const SRS_DAYS = [0, 1, 3, 7, 14, 30, 60, 120];
 
   // ---------- Saved progress ----------
   const DEFAULT = {
-    version: 1, xp: 0, levels: {}, words: {},
+    version: 2, xp: 0, levels: {}, words: {}, srs: {}, badges: {},
+    stats: { questions: 0, correct: 0, bestStreak: 0, reviews: 0, gym: 0, perfectTyped: 0 },
     streak: { count: 0, last: null }, daily: { date: null, xp: 0 },
     settings: { sound: true, rate: 0.9, voice: '', unlockAll: false, goal: 50 },
   };
@@ -31,6 +35,15 @@
   const stars = (id) => (state.levels[id] && state.levels[id].stars) || 0;
   const isUnlocked = (i) => state.settings.unlockAll || i === 0 || stars(LEVELS[i - 1].id) >= 1;
   const todayXp = () => (state.daily.date === dayKey() ? state.daily.xp : 0);
+  const addDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return dayKey(d); };
+  const dueItems = () => Object.entries(state.srs).filter(([, r]) => r.due <= dayKey()).map(([k]) => ITEM_BY_ES.get(k)).filter(Boolean);
+  function srsGrade(item, ok) {
+    if (!ITEM_BY_ES.has(item.es)) return;
+    const r = state.srs[item.es];
+    if (!r) { if (ok) state.srs[item.es] = { box: 1, due: addDays(1) }; return; }
+    r.box = ok ? Math.min(r.box + 1, SRS_DAYS.length - 1) : 1;
+    r.due = addDays(SRS_DAYS[r.box]);
+  }
   const streakNow = () => (state.streak.last === dayKey() || state.streak.last === yesterdayKey() ? state.streak.count : 0);
 
   // ---------- Helpers ----------
@@ -57,7 +70,7 @@
     const n = norm(input);
     if (!n) return 'wrong';
     if (alts.includes(n)) return 'exact';
-    if (alts.some((a) => stripAccents(a) === stripAccents(n))) return 'accent';
+    if (alts.some((a) => stripAccents(a) === stripAccents(n))) return quiz && quiz.strict ? 'wrong' : 'accent';
     return 'wrong';
   }
   const announce = (msg) => { const l = $('#live'); l.textContent = ''; setTimeout(() => { l.textContent = msg; }, 30); };
@@ -102,6 +115,8 @@
     $('#streakStat').replaceChildren('🔥 ', h('b', {}, streakNow()), ' day streak');
     $('#xpStat').replaceChildren('⭐ ', h('b', {}, state.xp), ' XP');
     $('#levelStat').replaceChildren('🏁 ', h('b', {}, done), ` / ${LESSON_COUNT} levels`);
+    const due = dueItems().length;
+    $('#reviewBtn').textContent = due ? `Review (${due})` : 'Review';
   }
 
   // ---------- Home ----------
@@ -121,6 +136,7 @@
           : h('button', { type: 'button', class: 'btn primary big', id: 'continueBtn', onclick: () => openLevel(nextIdx) },
             `Continue: ${LEVELS[nextIdx].title}`)),
       h('div', { class: 'goal' },
+        dueItems().length ? h('button', { type: 'button', class: 'btn review-hero', id: 'reviewHeroBtn', onclick: startReview }, `🔁 Daily review: ${dueItems().length} due`) : null,
         h('div', { id: 'goalLabel' }, `Daily goal: ${tx} / ${goal} XP`, tx >= goal ? ' ✅' : ''),
         h('div', { class: 'bar', role: 'progressbar', 'aria-labelledby': 'goalLabel', 'aria-valuemin': 0, 'aria-valuemax': goal, 'aria-valuenow': Math.min(tx, goal), 'aria-valuetext': `${tx} of ${goal} XP today` },
           h('span', { style: `width:${pct}%` }))));
@@ -225,7 +241,10 @@
       if (pairPool.length === 5) break;
     }
     if (pairPool.length >= 4) questions.splice(Math.min(3, questions.length), 0, { type: 'match', items: pairPool });
-    quiz = { level, practice, pools, questions, i: 0, total: 0, correct: 0, retried: new Set(), missed: [], xp: 0, answered: false };
+    runQuiz(level, questions, { practice, pools });
+  }
+  function runQuiz(level, questions, opts) {
+    quiz = Object.assign({ level, practice: false, questions, i: 0, total: 0, correct: 0, retried: new Set(), missed: [], xp: 0, answered: false }, opts);
     renderQuestion();
   }
 
@@ -246,13 +265,13 @@
         h('span', { style: `width:${pct}%` })),
       h('span', { class: 'note' }, `${quiz.i + 1} / ${quiz.questions.length}`));
     const card = h('div', { class: 'card', id: 'qcard' },
-      h('div', { class: 'kind' }, q.retry ? 'Try again · ' + KIND_LABEL[q.type] : KIND_LABEL[q.type]));
+      h('div', { class: 'kind' }, (q.retry ? 'Try again · ' : '') + (q.kindLabel || KIND_LABEL[q.type])));
     const controls = h('div', { class: 'controls', id: 'controls' });
     const checkBtn = h('button', { type: 'button', class: 'btn primary big', id: 'checkBtn', onclick: check, disabled: q.type !== 'type' }, 'Check');
 
     if (q.type === 'mc_es_en' || q.type === 'mc_en_es' || q.type === 'listen') {
       if (q.type === 'mc_es_en') card.append(h('h1', { class: 'prompt' }, speakBtn(q.item.es), es(show(q.item.es))));
-      if (q.type === 'mc_en_es') card.append(h('h1', { class: 'prompt' }, q.item.en));
+      if (q.type === 'mc_en_es') card.append(h('h1', { class: 'prompt' }, q.prompt ? q.prompt() : q.item.en));
       if (q.type === 'listen') {
         card.append(h('div', { class: 'prompt' }, speakBtn(q.item.es, 'huge'), h('span', { class: 'note' }, 'Press the speaker (or Space) to hear it again.')));
         setTimeout(() => speak(q.item.es), 250);
@@ -269,12 +288,12 @@
       else controls.append(h('span'));
       controls.append(checkBtn);
     } else if (q.type === 'type') {
-      card.append(h('h1', { class: 'prompt', id: 'typePrompt' }, q.item.en));
+      card.append(h('h1', { class: 'prompt', id: 'typePrompt' }, q.prompt ? q.prompt() : q.item.en));
       const input = h('input', { class: 'answer-input', id: 'answer', lang: 'es', autocomplete: 'off', spellcheck: 'false', 'aria-labelledby': 'typePrompt', placeholder: 'Escribe en español…' });
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); quiz.answered ? next() : check(); } });
       card.append(input, h('div', { class: 'accents', role: 'group', 'aria-label': 'Insert special letter' },
         ['á', 'é', 'í', 'ó', 'ú', 'ñ', 'ü', '¿', '¡'].map((ch) => h('button', { type: 'button', onclick: () => insertChar(input, ch), 'aria-label': `Insert ${ch}` }, ch))));
-      controls.append(h('span', { class: 'note' }, 'Accents count — but a missing accent only costs you a warning.'), checkBtn);
+      controls.append(h('span', { class: 'note' }, quiz.strict ? 'In Verb Gym accents count: hablo (I speak) and habló (he spoke) are different words.' : 'Accents count — but a missing accent only costs you a warning.'), checkBtn);
       setTimeout(() => input.focus(), 0);
     } else if (q.type === 'build') {
       card.append(h('h1', { class: 'prompt' }, q.item.en));
@@ -385,8 +404,10 @@
     const q = quiz.questions[quiz.i];
     quiz.answered = true;
     beep(ok);
-    if (!q.retry) { quiz.total++; if (ok) quiz.correct++; }
-    if (item) {
+    if (!q.retry) { quiz.total++; if (ok) quiz.correct++; state.stats.questions++; if (ok) state.stats.correct++; }
+    if (ok && q.type === 'type' && !accentWarn) state.stats.perfectTyped++;
+    if (item && !quiz.gym) srsGrade(item, ok);
+    if (item && !quiz.gym) {
       const w = state.words[item.es] || (state.words[item.es] = { r: 0, w: 0 });
       if (ok) w.r++; else w.w++;
       if (!ok) {
@@ -399,6 +420,7 @@
       }
     }
     quiz.xp += ok ? (q.retry ? 3 : quiz.practice ? 5 : 10) : 0;
+    const shownMeaning = q.meaning || item;
 
     const fb = h('div', { class: `feedback ${ok ? 'good' : 'bad'}`, role: 'status' });
     const text = h('div', {});
@@ -410,9 +432,9 @@
       const title = ok ? (accentWarn ? 'Correct!' : pickPraise()) : 'Not quite.';
       text.append(h('div', { class: 'title' }, title));
       if (accentWarn) text.append(h('div', {}, note, ' ', es(h('b', {}, show(item.es)))));
-      if (!ok) text.append(h('div', {}, 'Correct answer: ', es(h('b', {}, show(item.es))), ` — ${item.en}`));
-      else if (!accentWarn) text.append(h('div', {}, es(show(item.es)), ` = ${item.en}`));
-      spoken = ok ? `${title} ${show(item.es)} means ${item.en}` : `Not quite. The answer is ${show(item.es)}, ${item.en}`;
+      if (!ok) text.append(h('div', {}, 'Correct answer: ', es(h('b', {}, show(item.es))), ` — ${shownMeaning.en}`));
+      else if (!accentWarn) text.append(h('div', {}, es(show(item.es)), ` = ${shownMeaning.en}`));
+      spoken = ok ? `${title} ${show(item.es)} means ${shownMeaning.en}` : `Not quite. The answer is ${show(item.es)}, ${shownMeaning.en}`;
       if (ok || q.type !== 'listen') setTimeout(() => speak(item.es), 150);
     }
     fb.append(text, h('button', { type: 'button', class: 'btn primary big', id: 'nextBtn', onclick: next }, 'Continue'));
@@ -444,6 +466,8 @@
       if (L.kind === 'test') s = acc >= 0.95 ? 3 : acc >= 0.88 ? 2 : acc >= 0.8 ? 1 : 0;
       else s = acc >= 0.95 ? 3 : acc >= 0.8 ? 2 : acc >= 0.6 ? 1 : 0;
     }
+    if (quiz.mode === 'review') state.stats.reviews++;
+    if (quiz.mode === 'gym') state.stats.gym++;
     let xp = quiz.xp + s * 5;
     if (L && L.kind === 'test' && s) xp = Math.round(xp * 1.5);
     const prev = L ? stars(L.id) : 0;
@@ -460,13 +484,15 @@
       state.streak.count = state.streak.last === yesterdayKey() ? state.streak.count + 1 : 1;
       state.streak.last = today;
     }
+    state.stats.bestStreak = Math.max(state.stats.bestStreak, state.streak.count);
+    const newBadges = awardBadges();
     save();
     renderStats();
 
     const idx = L ? LEVELS.indexOf(L) : -1;
     const passed = quiz.practice || s >= 1;
     const nextIdx = idx >= 0 && idx + 1 < LEVELS.length && isUnlocked(idx + 1) ? idx + 1 : -1;
-    const headline = quiz.practice ? 'Practice complete!'
+    const headline = quiz.mode === 'review' ? 'Daily review done!' : quiz.mode === 'gym' ? 'Verb Gym workout done!' : quiz.practice ? 'Practice complete!'
       : s === 3 ? '¡Perfecto! Three stars!' : s >= 1 ? '¡Bien hecho! Level passed.'
         : L.kind === 'test' ? 'Not passed yet — you need 80%.' : 'Not passed yet — you need 60%.';
     const card = h('div', { class: 'card' },
@@ -477,12 +503,13 @@
         h('div', {}, h('b', {}, `+${xp}`), 'XP earned'),
         h('div', {}, h('b', {}, streakNow()), 'day streak')),
       !quiz.practice && prev === 0 && s > 0 && nextIdx > 0 ? h('p', {}, '🔓 New level unlocked: ', h('b', {}, LEVELS[nextIdx].title)) : null,
+      newBadges.length ? h('div', { class: 'tip' }, h('strong', {}, '🏅 New badge' + (newBadges.length > 1 ? 's' : '') + ': '), newBadges.map((b) => `${b.icon} ${b.name}`).join(', ')) : null,
       quiz.missed.length ? h('div', {}, h('h2', {}, 'Words to review'),
         h('ul', { class: 'missed' }, quiz.missed.map((it) => h('li', {}, es(h('b', {}, show(it.es))), ` — ${it.en}`)))) : null,
       h('div', { class: 'controls' },
         h('button', { type: 'button', class: 'btn ghost', onclick: renderHome }, 'Home'),
         h('div', { style: 'display:flex;gap:10px' },
-          h('button', { type: 'button', class: 'btn', onclick: () => (quiz.practice ? startPractice() : startQuiz(L)) }, quiz.practice ? 'Practice again' : 'Try again'),
+          h('button', { type: 'button', class: 'btn', onclick: quiz.again || (() => startQuiz(L)) }, quiz.practice ? 'Go again' : 'Try again'),
           passed && nextIdx > 0 ? h('button', { type: 'button', class: 'btn primary big', id: 'nextLevelBtn', onclick: () => openLevel(nextIdx) }, 'Next level →') : null)));
     main.replaceChildren(h('div', { class: 'wrap' }, card));
     announce(`${headline} ${Math.round(acc * 100)} percent. ${xp} XP earned.`);
@@ -504,6 +531,148 @@
     const score = (it) => { const w = state.words[it.es] || { r: 0, w: 0 }; return w.w * 2 - w.r + Math.random() * 1.5; };
     const items = played.slice().sort((a, b) => score(b) - score(a)).slice(0, 10);
     startQuiz({ id: 'practice', unit: -1, kind: 'practice', title: 'Practice' }, items);
+    quiz.again = startPractice;
+  }
+
+  // ---------- Daily review (spaced repetition) ----------
+  function startReview() {
+    const due = shuffle(dueItems()).slice(0, 15);
+    if (!due.length) {
+      const total = Object.keys(state.srs).length;
+      quiz = null;
+      main.replaceChildren(h('div', { class: 'wrap' }, h('div', { class: 'card' },
+        h('h1', {}, total ? 'All caught up! 🎉' : 'Nothing to review yet'),
+        h('p', {}, total
+          ? `You have ${total} words in your memory bank. Each one comes back on a schedule — 1 day, 3 days, a week, 2 weeks, a month — so it sticks for good. Check back tomorrow.`
+          : 'Words you get right in lessons go into your memory bank, then come back here on a schedule so you never forget them.'),
+        h('button', { type: 'button', class: 'btn primary', onclick: renderHome }, 'Back home'))));
+      main.focus();
+      return;
+    }
+    const all = LEVELS.filter((l) => l.kind === 'lesson').flatMap((l) => l.items);
+    const questions = due.map((item) => {
+      const types = allowedTypes(item).filter((t) => t !== 'mc_es_en');
+      return makeQuestion(types[Math.floor(Math.random() * types.length)], item, [due, all]);
+    });
+    runQuiz({ id: 'review', unit: -1, kind: 'practice', title: 'Daily review' }, questions, { practice: true, pools: [due, all], mode: 'review', again: startReview });
+  }
+
+  // ---------- Verb Gym ----------
+  const VB = window.VAMOS_VERBS;
+  const gymPrefs = () => (state.gymPrefs = state.gymPrefs || { tenses: ['present'], set: 'all' });
+  function renderGym() {
+    quiz = null;
+    const p = gymPrefs();
+    const tenseBoxes = Object.entries(VB.TENSES).map(([k, label]) => h('label', { class: 'row' },
+      h('input', { type: 'checkbox', value: k, checked: p.tenses.includes(k), onchange: (e) => {
+        p.tenses = e.target.checked ? [...new Set([...p.tenses, k])] : p.tenses.filter((t) => t !== k); save();
+        $('#gymStart').disabled = p.tenses.length === 0;
+      } }), label));
+    const setRadios = [['all', 'All verbs'], ['regular', 'Regular verbs only'], ['irregular', 'Irregular verbs only']].map(([k, label]) =>
+      h('label', { class: 'row' }, h('input', { type: 'radio', name: 'gymset', value: k, checked: p.set === k, onchange: () => { p.set = k; save(); } }), label));
+    main.replaceChildren(h('div', { class: 'wrap' }, h('div', { class: 'card' },
+      h('h1', {}, '🏋️ Verb Gym'),
+      h('p', {}, `Drill verb endings until they're automatic. ${VB.verbs.length} verbs, 5 tenses. 15 reps per workout — half typed, half multiple choice. Accents count here.`),
+      h('fieldset', { class: 'gym-set' }, h('legend', {}, 'Tenses'), tenseBoxes),
+      h('fieldset', { class: 'gym-set' }, h('legend', {}, 'Verbs'), setRadios),
+      h('details', { class: 'gym-table' }, h('summary', {}, 'Show the ending charts'),
+        h('p', { class: 'note' }, 'Regular endings (yo, tú, él, nosotros, ellos):'),
+        h('ul', {},
+          h('li', {}, 'Present: -ar o, as, a, amos, an · -er o, es, e, emos, en · -ir o, es, e, imos, en'),
+          h('li', {}, 'Past (preterite): -ar é, aste, ó, amos, aron · -er/-ir í, iste, ió, imos, ieron'),
+          h('li', {}, 'Used to (imperfect): -ar aba, abas, aba, ábamos, aban · -er/-ir ía, ías, ía, íamos, ían'),
+          h('li', {}, 'Future: whole verb + é, ás, á, emos, án'),
+          h('li', {}, 'Conditional: whole verb + ía, ías, ía, íamos, ían'))),
+      h('div', { class: 'controls' },
+        h('button', { type: 'button', class: 'btn ghost', onclick: renderHome }, '← Back'),
+        h('button', { type: 'button', class: 'btn primary big', id: 'gymStart', disabled: p.tenses.length === 0, onclick: startGym }, 'Start workout')))));
+    main.focus();
+  }
+  function startGym() {
+    const p = gymPrefs();
+    const verbs = VB.verbs.filter((v) => p.set === 'all' || (p.set === 'irregular' ? v.irregular : !v.irregular));
+    const questions = [];
+    for (let n = 0; n < 15; n++) {
+      const v = verbs[Math.floor(Math.random() * verbs.length)];
+      const tense = p.tenses[Math.floor(Math.random() * p.tenses.length)];
+      const pi = Math.floor(Math.random() * 5);
+      const form = v.forms[tense][pi];
+      const item = { es: form, en: `${v.inf} · ${VB.PERSONS[pi]} · ${VB.TENSES[tense]}` };
+      const prompt = () => h('span', {}, es(h('span', {}, v.inf)), h('span', { class: 'note gym-en' }, ` (${v.en})`), h('br'),
+        h('span', { class: 'gym-who' }, VB.PERSONS[pi]), ' · ', h('span', { class: 'gym-tense' }, VB.TENSES[tense]));
+      const base = { item, prompt, kindLabel: 'Verb Gym · conjugate', meaning: { en: `${v.inf}, ${VB.PERSONS[pi]}, ${VB.TENSES[tense]}` } };
+      if (n % 2 === 0) questions.push(Object.assign(base, { type: 'type' }));
+      else {
+        // Distractors: same verb, other people or other tenses — the mistakes people really make.
+        const pool = [...new Set([...v.forms[tense], ...Object.values(v.forms).map((f) => f[pi])])].filter((f) => f !== form);
+        const opts = shuffle(pool).slice(0, 3).map((f) => ({ es: f, en: '' }));
+        questions.push(Object.assign(base, { type: 'mc_en_es', options: shuffle([item, ...opts]) }));
+      }
+    }
+    runQuiz({ id: 'gym', unit: -1, kind: 'practice', title: 'Verb Gym' }, questions, { practice: true, gym: true, strict: true, mode: 'gym', pools: [[]], again: startGym });
+  }
+
+  // ---------- Achievements ----------
+  const done = () => LEVELS.filter((l) => stars(l.id) > 0).length;
+  const BADGES = [
+    { id: 'first', icon: '🌱', name: 'First steps', desc: 'Finish your first level', test: () => done() >= 1 },
+    { id: 'ten', icon: '🚶', name: 'On your way', desc: 'Finish 10 levels', test: () => done() >= 10 },
+    { id: 'thirty', icon: '🏃', name: 'Picking up speed', desc: 'Finish 30 levels', test: () => done() >= 30 },
+    { id: 'half', icon: '⛰️', name: 'Halfway there', desc: 'Finish 60 levels', test: () => done() >= 60 },
+    { id: 'all', icon: '🎓', name: 'Graduate', desc: `Finish all ${LESSON_COUNT} levels`, test: () => done() >= LESSON_COUNT },
+    { id: 'unit', icon: '🏆', name: 'Unit champion', desc: 'Pass a unit test', test: () => LEVELS.some((l) => l.kind === 'test' && stars(l.id) > 0) },
+    { id: 'units5', icon: '🥇', name: 'Five units down', desc: 'Pass 5 unit tests', test: () => LEVELS.filter((l) => l.kind === 'test' && stars(l.id) > 0).length >= 5 },
+    { id: 'perfect', icon: '⭐', name: 'Perfecto', desc: 'Get 3 stars on a level', test: () => LEVELS.some((l) => stars(l.id) === 3) },
+    { id: 'perfect25', icon: '🌟', name: 'Perfectionist', desc: 'Get 3 stars on 25 levels', test: () => LEVELS.filter((l) => stars(l.id) === 3).length >= 25 },
+    { id: 'streak3', icon: '🔥', name: 'Warming up', desc: 'Reach a 3-day streak', test: () => state.stats.bestStreak >= 3 },
+    { id: 'streak7', icon: '📅', name: 'One full week', desc: 'Reach a 7-day streak', test: () => state.stats.bestStreak >= 7 },
+    { id: 'streak30', icon: '💪', name: 'Unstoppable', desc: 'Reach a 30-day streak', test: () => state.stats.bestStreak >= 30 },
+    { id: 'xp1000', icon: '💎', name: '1,000 XP', desc: 'Earn 1,000 XP', test: () => state.xp >= 1000 },
+    { id: 'xp5000', icon: '👑', name: '5,000 XP', desc: 'Earn 5,000 XP', test: () => state.xp >= 5000 },
+    { id: 'words100', icon: '📚', name: 'Word collector', desc: 'Learn 100 words', test: () => Object.keys(state.srs).length >= 100 },
+    { id: 'words500', icon: '🧠', name: 'Walking dictionary', desc: 'Learn 500 words', test: () => Object.keys(state.srs).length >= 500 },
+    { id: 'review1', icon: '🔁', name: 'Memory keeper', desc: 'Finish a daily review', test: () => state.stats.reviews >= 1 },
+    { id: 'review20', icon: '🗝️', name: 'Never forget', desc: 'Finish 20 daily reviews', test: () => state.stats.reviews >= 20 },
+    { id: 'gym1', icon: '🏋️', name: 'Gym rat', desc: 'Finish a Verb Gym workout', test: () => state.stats.gym >= 1 },
+    { id: 'gym20', icon: '🦾', name: 'Verb machine', desc: 'Finish 20 Verb Gym workouts', test: () => state.stats.gym >= 20 },
+    { id: 'typist', icon: '⌨️', name: 'Accent ace', desc: 'Type 100 answers with perfect accents', test: () => state.stats.perfectTyped >= 100 },
+  ];
+  function awardBadges() {
+    const fresh = [];
+    for (const b of BADGES) if (!state.badges[b.id] && b.test()) { state.badges[b.id] = dayKey(); fresh.push(b); }
+    return fresh;
+  }
+
+  // ---------- Stats ----------
+  function renderStatsPage() {
+    quiz = null;
+    const learned = Object.keys(state.srs).length;
+    const mastered = Object.values(state.srs).filter((r) => r.box >= 5).length;
+    const acc = state.stats.questions ? Math.round((state.stats.correct / state.stats.questions) * 100) : 0;
+    const starTotal = LEVELS.reduce((n, l) => n + stars(l.id), 0);
+    const earned = BADGES.filter((b) => state.badges[b.id]).length;
+    main.replaceChildren(h('div', { class: 'wrap' }, h('div', { class: 'card' },
+      h('h1', {}, 'Your stats'),
+      h('div', { class: 'result-grid' },
+        h('div', {}, h('b', {}, state.xp), 'total XP'),
+        h('div', {}, h('b', {}, `${done()} / ${LESSON_COUNT}`), 'levels done'),
+        h('div', {}, h('b', {}, `${starTotal} / ${LESSON_COUNT * 3}`), 'stars'),
+        h('div', {}, h('b', {}, streakNow()), 'day streak'),
+        h('div', {}, h('b', {}, state.stats.bestStreak), 'best streak'),
+        h('div', {}, h('b', {}, learned), 'words learned'),
+        h('div', {}, h('b', {}, mastered), 'words mastered'),
+        h('div', {}, h('b', {}, `${acc}%`), 'accuracy'),
+        h('div', {}, h('b', {}, dueItems().length), 'due for review')),
+      h('p', { class: 'note' }, '"Mastered" means you have remembered it in reviews for a month or more.'),
+      h('h2', {}, `Badges (${earned} / ${BADGES.length})`),
+      h('ul', { class: 'badges' }, BADGES.map((b) => {
+        const got = state.badges[b.id];
+        return h('li', { class: got ? 'got' : 'locked' },
+          h('span', { class: 'badge-icon', 'aria-hidden': 'true' }, got ? b.icon : '🔒'),
+          h('span', {}, h('b', {}, b.name), h('br'), h('span', { class: 'note' }, b.desc + (got ? ` — earned ${got}` : ' — not earned yet'))));
+      })),
+      h('div', { class: 'controls' }, h('button', { type: 'button', class: 'btn ghost', onclick: renderHome }, '← Back')))));
+    main.focus();
   }
 
   // ---------- Settings ----------
@@ -561,10 +730,17 @@
     if (saved) {
       state = Object.assign(structuredClone(DEFAULT), saved);
       state.settings = Object.assign({}, DEFAULT.settings, saved.settings || {});
+      state.stats = Object.assign({}, DEFAULT.stats, saved.stats || {});
+      // Upgrading from v0.1: seed the memory bank with words already answered correctly.
+      if (!saved.srs) for (const [k, w] of Object.entries(state.words)) if (w.r > 0 && ITEM_BY_ES.has(k)) state.srs[k] = { box: 1, due: dayKey() };
     }
     $('#homeBtn').addEventListener('click', () => { if (!inLesson() || confirm('Leave this lesson? Your progress in it will be lost.')) renderHome(); });
     $('#practiceBtn').addEventListener('click', () => { if (!inLesson() || confirm('Leave this lesson? Your progress in it will be lost.')) startPractice(); });
     $('#settingsBtn').addEventListener('click', openSettings);
+    const leave = (fn) => () => { if (!inLesson() || confirm('Leave this lesson? Your progress in it will be lost.')) fn(); };
+    $('#reviewBtn').addEventListener('click', leave(startReview));
+    $('#gymBtn').addEventListener('click', leave(renderGym));
+    $('#statsBtn').addEventListener('click', leave(renderStatsPage));
     wireSettings();
     if ('speechSynthesis' in window) { speechSynthesis.onvoiceschanged = loadVoices; loadVoices(); }
     renderHome();
@@ -573,7 +749,7 @@
   // Test hooks for the automated smoke test only.
   if (new URLSearchParams(location.search).get('smoke') === '1') {
     window.__vamos = {
-      LEVELS, get state() { return state; }, get quiz() { return quiz; }, openLevel, startQuiz, renderHome,
+      LEVELS, BADGES, startReview, renderGym, startGym, renderStatsPage, dueItems, get state() { return state; }, get quiz() { return quiz; }, openLevel, startQuiz, renderHome,
       // Answer the current question correctly (or wrongly), then press Continue.
       answer(correct) {
         const q = quiz.questions[quiz.i];
