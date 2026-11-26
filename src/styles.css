@@ -398,3 +398,15 @@ input[type=range] { accent-color: var(--accent); }
 .wotd-es { font-size: 26px; line-height: 1.2; }
 .wotd-en { color: var(--muted); font-size: 17px; }
 .wotd .note { margin-top: 4px; }
+
+/* ---------- Activity calendar (Stats) ---------- */
+.activity { margin: 22px 0 8px; }
+.cal { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 16px); grid-auto-columns: 16px; gap: 4px; margin: 10px 0 8px; }
+.day { display: inline-block; width: 16px; height: 16px; border-radius: 4px; background: var(--panel3); border: 1px solid var(--line); }
+.day.lv1 { background: color-mix(in srgb, var(--accent) 30%, var(--panel3)); }
+.day.lv2 { background: color-mix(in srgb, var(--accent) 55%, var(--panel3)); }
+.day.lv3 { background: color-mix(in srgb, var(--accent) 80%, var(--panel3)); }
+.day.lv4 { background: var(--accent); }
+.day.today { outline: 2px solid var(--text); outline-offset: 1px; }
+.cal-key { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; }
+.cal-key .day { width: 12px; height: 12px; }

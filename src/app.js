@@ -58,7 +58,7 @@
   const DEFAULT = {
     version: 2, xp: 0, levels: {}, words: {}, srs: {}, badges: {},
     stats: { questions: 0, correct: 0, bestStreak: 0, reviews: 0, gym: 0, perfectTyped: 0 },
-    streak: { count: 0, last: null }, daily: { date: null, xp: 0 },
+    streak: { count: 0, last: null }, daily: { date: null, xp: 0 }, history: {},
     settings: { sound: true, rate: 0.9, voice: '', unlockAll: false, goal: 50, theme: 'dark' },
   };
   let state = structuredClone(DEFAULT);
@@ -749,6 +749,7 @@
     const today = dayKey();
     if (state.daily.date !== today) state.daily = { date: today, xp: 0 };
     state.daily.xp += xp;
+    state.history[today] = (state.history[today] || 0) + xp;
     if (state.streak.last !== today) {
       state.streak.count = state.streak.last === yesterdayKey() ? state.streak.count + 1 : 1;
       state.streak.last = today;
@@ -1069,6 +1070,30 @@
   }
 
   // ---------- Stats ----------
+  // ---------- Activity calendar (last 12 weeks of XP, one square per day) ----------
+  function activityCalendar(weeks = 12) {
+    const end = new Date(); end.setHours(12, 0, 0, 0);
+    const start = new Date(end); start.setDate(end.getDate() - end.getDay() - (weeks - 1) * 7); // a Sunday
+    const goal = state.settings.goal || 50;
+    const cells = []; let activeDays = 0, total = 0;
+    for (const d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+      const k = dayKey(d); const xp = state.history[k] || 0;
+      if (xp > 0) { activeDays++; total += xp; }
+      const lvl = xp <= 0 ? 0 : xp < goal / 2 ? 1 : xp < goal ? 2 : xp < goal * 2 ? 3 : 4;
+      const label = `${d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}: ${xp} XP`;
+      cells.push(h('span', { class: `day lv${lvl}${k === dayKey() ? ' today' : ''}`, title: label }));
+    }
+    const days = cells.length;
+    return h('section', { class: 'activity', 'aria-labelledby': 'activityH' },
+      h('h2', { id: 'activityH' }, 'Last 12 weeks'),
+      h('p', { class: 'note', id: 'activitySum' }, activeDays
+        ? `You practiced on ${activeDays} of the last ${days} days and earned ${total} XP.`
+        : 'Your practice days will fill in here. Each square is one day.'),
+      h('div', { class: 'cal', role: 'img', 'aria-labelledby': 'activitySum' }, cells),
+      h('div', { class: 'cal-key', 'aria-hidden': 'true' }, 'Less',
+        [0, 1, 2, 3, 4].map((n) => h('span', { class: `day lv${n}` })), 'More'));
+  }
+
   function renderStatsPage() {
     quiz = null;
     setScreen('statsBtn', renderStatsPage);
@@ -1091,6 +1116,7 @@
         h('div', {}, h('b', {}, dueItems().length), 'due for review'),
         h('div', {}, h('b', {}, `${storiesRead()} / ${STORIES.length}`), 'stories read')),
       h('p', { class: 'note' }, '"Mastered" means you have remembered it in reviews for a month or more.'),
+      activityCalendar(),
       h('h2', {}, `Badges (${earned} / ${BADGES.length})`),
       h('ul', { class: 'badges' }, BADGES.map((b) => {
         const got = state.badges[b.id];
@@ -1160,6 +1186,7 @@
       state = Object.assign(structuredClone(DEFAULT), saved);
       state.settings = Object.assign({}, DEFAULT.settings, saved.settings || {});
       state.stats = Object.assign({}, DEFAULT.stats, saved.stats || {});
+      if (!saved.history && state.daily.date) state.history = { [state.daily.date]: state.daily.xp };
       // Upgrading from v0.1: seed the memory bank with words already answered correctly.
       if (!saved.srs) for (const [k, w] of Object.entries(state.words)) if (w.r > 0 && ITEM_BY_ES.has(k)) state.srs[k] = { box: 1, due: dayKey() };
     }
@@ -1181,7 +1208,7 @@
   // Test hooks for the automated smoke test only.
   if (new URLSearchParams(location.search).get('smoke') === '1') {
     window.__vamos = {
-      AUDIO, canSay, applyTheme, wordOfDay, renderWords, renderFlashcards, confettiForTest: () => confetti(), renderQuestionForTest: () => renderQuestion(), LEVELS, BADGES, STORIES, renderStories, openStory, startStoryQuiz, startReview, renderGym, startGym, renderStatsPage, dueItems, get state() { return state; }, get quiz() { return quiz; }, openLevel, startQuiz, renderHome,
+      AUDIO, canSay, applyTheme, wordOfDay, activityCalendar, renderWords, renderFlashcards, confettiForTest: () => confetti(), renderQuestionForTest: () => renderQuestion(), LEVELS, BADGES, STORIES, renderStories, openStory, startStoryQuiz, startReview, renderGym, startGym, renderStatsPage, dueItems, get state() { return state; }, get quiz() { return quiz; }, openLevel, startQuiz, renderHome,
       // Answer the current question correctly (or wrongly), then press Continue.
       answer(correct) {
         const q = quiz.questions[quiz.i];

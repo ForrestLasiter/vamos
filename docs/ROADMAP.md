@@ -70,6 +70,11 @@
 - **10 more stories** (80), **602 more recordings** (4,353 clips, 16.5 MB).
 - 📅 Palabra del día — a word of the day on the home screen (same word all day, new one tomorrow).
 
+## v0.13.0 — done (2026-11-26)
+- **Units 81–90** (+70 levels → 560): art & museums, at the salon, books & reading, TV & movies, the ocean, bugs & small creatures, sleep & dreams, wishes & regrets, linking ideas, Bible stories.
+- **10 more stories** (90), 611 more recordings (4,964 clips, 19 MB).
+- 📆 Activity calendar on the Stats page (last 12 weeks, one square per day, shaded by XP vs. your daily goal).
+
 ## Later ideas
 - Speaking practice (microphone).
 - In-app updater — deferred (2026-11-26) until the app is finished. The code repo is private, so updates will need a public releases-only repo or another host; decide then.
