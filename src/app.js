@@ -297,9 +297,60 @@
       list,
       h('div', { class: 'controls' },
         h('button', { type: 'button', class: 'btn ghost', onclick: renderHome }, '← Back'),
-        h('button', { type: 'button', class: 'btn primary big', id: 'startBtn', onclick: () => startQuiz(l) }, 'Start')))));
+        h('div', { class: 'btn-row' },
+          l.kind === 'lesson' ? h('button', { type: 'button', class: 'btn', id: 'flashBtn', onclick: () => renderFlashcards(i) }, '🃏 Flashcards') : null,
+          h('button', { type: 'button', class: 'btn primary big', id: 'startBtn', onclick: () => startQuiz(l) }, 'Start'))))));
     main.focus();
     $('#startBtn').focus();
+  }
+
+  // ---------- Flashcards ----------
+  const flash = { enFirst: false };
+  function renderFlashcards(i, order) {
+    const l = LEVELS[i];
+    const um = unitMeta(l.unit);
+    setScreen(null, () => renderFlashcards(i));
+    const cards = order || l.items.slice();
+    let k = 0; let flipped = false;
+    const face = h('div', { class: 'flash-face' });
+    const counter = h('span', { class: 'note', 'aria-live': 'polite' });
+    const card = h('button', { type: 'button', class: 'flash-card', id: 'flashCard', 'aria-describedby': 'flashHelp', onclick: () => { flipped = !flipped; draw(true); } }, face);
+    const draw = (spoke) => {
+      const it = cards[k];
+      const showEs = flash.enFirst ? flipped : !flipped;
+      card.classList.toggle('back', flipped);
+      face.replaceChildren(
+        h('span', { class: 'flash-side' }, flipped ? 'Answer' : (flash.enFirst ? 'English' : 'Español')),
+        showEs ? h('span', { class: 'flash-word', lang: 'es' }, show(it.es)) : h('span', { class: 'flash-word' }, it.en),
+        flipped ? (showEs ? h('span', { class: 'flash-sub' }, it.en) : h('span', { class: 'flash-sub', lang: 'es' }, show(it.es))) : h('span', { class: 'flash-sub note' }, 'Click or press Space to flip'));
+      counter.textContent = `Card ${k + 1} of ${cards.length}`;
+      if (spoke !== false && showEs) speak(it.es);
+    };
+    const go = (d) => { k = (k + d + cards.length) % cards.length; flipped = false; draw(); card.focus(); };
+    const wrap = h('div', { class: 'wrap' }, h('div', { class: 'card rise', style: `--u:${um.color}` },
+      h('div', { class: 'preview-head' },
+        h('span', { class: 'unit-ico', 'aria-hidden': 'true' }, '🃏'),
+        h('div', {}, h('div', { class: 'kind' }, `Flashcards · Unit ${l.unit + 1}`), h('h1', { style: 'margin:0' }, l.title))),
+      card,
+      h('p', { id: 'flashHelp', class: 'note flash-help' }, 'Space or Enter flips the card · ← → move between cards'),
+      h('div', { class: 'flash-nav' },
+        h('button', { type: 'button', class: 'btn', onclick: () => go(-1), 'aria-label': 'Previous card' }, '← Back'),
+        counter,
+        h('button', { type: 'button', class: 'btn', onclick: () => go(1), 'aria-label': 'Next card' }, 'Next →')),
+      h('div', { class: 'controls' },
+        h('div', { class: 'btn-row' },
+          h('button', { type: 'button', class: 'btn ghost', onclick: () => renderFlashcards(i, shuffle(l.items.slice())) }, '🔀 Shuffle'),
+          h('button', { type: 'button', class: 'btn ghost', 'aria-pressed': String(flash.enFirst), onclick: (e) => { flash.enFirst = !flash.enFirst; e.currentTarget.setAttribute('aria-pressed', String(flash.enFirst)); flipped = false; draw(false); } }, 'English first')),
+        h('div', { class: 'btn-row' },
+          h('button', { type: 'button', class: 'btn ghost', onclick: () => openLevel(i) }, 'Done'),
+          h('button', { type: 'button', class: 'btn primary big', onclick: () => startQuiz(l) }, 'Start the level')))));
+    wrap.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') { e.preventDefault(); go(1); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
+    });
+    main.replaceChildren(wrap);
+    draw(false);
+    card.focus();
   }
 
   // ---------- Quiz building ----------
@@ -1072,7 +1123,7 @@
   // Test hooks for the automated smoke test only.
   if (new URLSearchParams(location.search).get('smoke') === '1') {
     window.__vamos = {
-      AUDIO, canSay, applyTheme, renderWords, confettiForTest: () => confetti(), renderQuestionForTest: () => renderQuestion(), LEVELS, BADGES, STORIES, renderStories, openStory, startStoryQuiz, startReview, renderGym, startGym, renderStatsPage, dueItems, get state() { return state; }, get quiz() { return quiz; }, openLevel, startQuiz, renderHome,
+      AUDIO, canSay, applyTheme, renderWords, renderFlashcards, confettiForTest: () => confetti(), renderQuestionForTest: () => renderQuestion(), LEVELS, BADGES, STORIES, renderStories, openStory, startStoryQuiz, startReview, renderGym, startGym, renderStatsPage, dueItems, get state() { return state; }, get quiz() { return quiz; }, openLevel, startQuiz, renderHome,
       // Answer the current question correctly (or wrongly), then press Continue.
       answer(correct) {
         const q = quiz.questions[quiz.i];

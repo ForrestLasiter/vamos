@@ -16,9 +16,9 @@ module.exports = function drive(win, app) {
   win.webContents.once('did-finish-load', async () => {
     try {
       await wait(500);
-      check(await js(`document.querySelectorAll('.tile').length === 300`), '300 level tiles on home');
-      check(await js(`document.querySelectorAll('.tile:disabled').length === 299`), 'only level 1 unlocked at start');
-      check(await js(`document.querySelectorAll('.jump').length === 50`), 'unit jump bar has 50 units');
+      check(await js(`document.querySelectorAll('.tile').length === 360`), '360 level tiles on home');
+      check(await js(`document.querySelectorAll('.tile:disabled').length === 359`), 'only level 1 unlocked at start');
+      check(await js(`document.querySelectorAll('.jump').length === 60`), 'unit jump bar has 60 units');
       await js(`document.querySelectorAll('.jump')[4].click()`);
       check(await js(`document.activeElement && document.activeElement.id === 'unit4'`), 'jump bar moves focus to the chosen unit');
       await js(`document.getElementById('main').scrollTop = 0`);
@@ -137,6 +137,16 @@ module.exports = function drive(win, app) {
       await shot('19-cloze-done');
       await js(`__vamos.confettiForTest()`); await wait(300);
       check(await js(`!document.getElementById('confetti')`), 'confetti is skipped when motion is reduced');
+      // Flashcards.
+      await js(`__vamos.openLevel(0)`);
+      check(await js(`!!document.getElementById('flashBtn')`), 'level preview offers flashcards');
+      await js(`document.getElementById('flashBtn').click()`);
+      check(await js(`document.querySelector('.flash-word').textContent === 'hola' || document.querySelector('.flash-word').lang === 'es'`), 'flashcard front shows Spanish');
+      await js(`document.getElementById('flashCard').click()`);
+      check(await js(`document.getElementById('flashCard').classList.contains('back') && document.querySelector('.flash-word').lang !== 'es'`), 'clicking flips to English');
+      await shot('27-flashcard');
+      await js(`document.getElementById('flashCard').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))`);
+      check(await js(`document.querySelector('.flash-nav [aria-live]').textContent.startsWith('Card 2')`), 'arrow key moves to the next card');
       // Words (dictionary) page.
       await js(`__vamos.renderWords()`);
       check(await js(`document.getElementById('wordsBtn').getAttribute('aria-current') === 'page'`), 'Words page opens');

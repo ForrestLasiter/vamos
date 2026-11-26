@@ -53,6 +53,11 @@
 - **10 more stories** (50), **538 more recordings** (2,682 clips, 9.8 MB).
 - **Words** page: searchable dictionary with learned / mastered filters. "Weak words" renamed "Practice".
 
+## v0.10.0 — done (2026-11-26)
+- **Units 51–60** (+60 levels → 360): kids & family, celebrations (Día de Muertos, Posadas, quinceañeras), space & science, character, proverbs, household shopping, customer service, the hospital, verbs + prepositions, tricky words (false friends, el/la, accents).
+- **10 more stories** (60), **537 more recordings** (3,219 clips, 12 MB).
+- **Flashcards** on every level preview (flip with click/Space, arrows, shuffle, English-first).
+
 ## Later ideas
 - Speaking practice (microphone).
 - In-app updater — deferred (2026-11-26) until the app is finished. The code repo is private, so updates will need a public releases-only repo or another host; decide then.
