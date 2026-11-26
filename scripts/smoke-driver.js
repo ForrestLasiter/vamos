@@ -16,11 +16,16 @@ module.exports = function drive(win, app) {
   win.webContents.once('did-finish-load', async () => {
     try {
       await wait(500);
-      check(await js(`document.querySelectorAll('.tile').length === 360`), '360 level tiles on home');
-      check(await js(`document.querySelectorAll('.tile:disabled').length === 359`), 'only level 1 unlocked at start');
-      check(await js(`document.querySelectorAll('.jump').length === 60`), 'unit jump bar has 60 units');
+      check(await js(`document.querySelectorAll('.tile').length === 420`), '420 level tiles on home');
+      check(await js(`document.querySelectorAll('.tile:disabled').length === 419`), 'only level 1 unlocked at start');
+      check(await js(`document.querySelectorAll('.jump').length === 70`), 'unit jump bar has 70 units');
+      check(await js(`!document.getElementById('unitbody0').hidden && document.getElementById('unitbody2').hidden`), 'current unit open, later units collapsed');
+      await js(`document.getElementById('unittoggle2').click()`);
+      check(await js(`!document.getElementById('unitbody2').hidden && document.getElementById('unittoggle2').getAttribute('aria-expanded') === 'true'`), 'Show button expands a unit');
+      await js(`document.getElementById('unittoggle2').click()`);
       await js(`document.querySelectorAll('.jump')[4].click()`);
       check(await js(`document.activeElement && document.activeElement.id === 'unit4'`), 'jump bar moves focus to the chosen unit');
+      check(await js(`!document.getElementById('unitbody4').hidden`), 'jump bar opens the chosen unit');
       await js(`document.getElementById('main').scrollTop = 0`);
       await shot('1-home');
       await js(`__vamos.openLevel(0)`); await shot('2-preview');
@@ -118,6 +123,18 @@ module.exports = function drive(win, app) {
       check(listenSeen, 'listening questions appear in lessons');
       await js(`__vamos.renderHome(); __vamos.startQuiz(__vamos.LEVELS[0]); __vamos.quiz.i = __vamos.quiz.questions.findIndex((x) => x.type === 'listen'); __vamos.renderQuestionForTest()`);
       await shot('17-listen');
+      // Typing hint.
+      const hinted = await js(`(() => {
+        for (let t = 0; t < 30; t++) {
+          __vamos.startQuiz(__vamos.LEVELS[0]);
+          const k = __vamos.quiz.questions.findIndex((q) => q.type === 'type');
+          if (k >= 0) { __vamos.quiz.i = k; __vamos.renderQuestionForTest(); return true; }
+        }
+        return false;
+      })()`);
+      check(hinted, 'typing question available for hint test');
+      await js(`document.getElementById('hintBtn').click(); document.getElementById('hintBtn').click()`);
+      check(await js(`(() => { const q = __vamos.quiz.questions[__vamos.quiz.i]; const v = document.getElementById('answer').value; return v.length === 2 && q.item.es.toLowerCase().startsWith(v.toLowerCase()) && q.hinted; })()`), 'hint reveals one letter per click');
       // Fill in the blank: force one from a level full of sentences (unit 4, "Where is it?").
       const clozeOk = await js(`(() => {
         const L = __vamos.LEVELS.find((l) => l.id === 'u4l4');

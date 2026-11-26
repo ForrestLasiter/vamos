@@ -383,3 +383,10 @@ input[type=range] { accent-color: var(--accent); }
 .flash-sub { font-size: 20px; color: var(--muted); min-height: 1.4em; }
 .flash-help { text-align: center; margin: 0 0 10px; }
 .flash-nav { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+
+/* ---------- Collapsible units ---------- */
+.unit-toggle { align-self: center; margin-left: 6px; min-width: 64px; }
+.unit.collapsed { padding-bottom: 18px; }
+.unit-body[hidden] { display: none; }
+
+.hint-row { display: flex; gap: 12px; align-items: center; margin-top: 12px; flex-wrap: wrap; }

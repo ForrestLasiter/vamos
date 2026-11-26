@@ -193,6 +193,17 @@
     requestAnimationFrame(() => requestAnimationFrame(() => { const f = ring.querySelector('.fill'); if (f) f.setAttribute('stroke-dashoffset', (C * (1 - pct)).toFixed(1)); }));
     return ring;
   }
+  const unitOpen = new Map(); // remembers Show/Hide choices while the app is open
+  function setUnitOpen(ui, open) {
+    unitOpen.set(ui, open);
+    const body = document.getElementById(`unitbody${ui}`); const t = document.getElementById(`unittoggle${ui}`);
+    if (!body || !t) return;
+    body.hidden = !open;
+    body.parentElement.classList.toggle('collapsed', !open);
+    t.setAttribute('aria-expanded', String(open));
+    t.setAttribute('aria-label', `${open ? 'Hide' : 'Show'} levels for unit ${ui + 1}`);
+    t.textContent = open ? 'Hide' : 'Show';
+  }
   function starRow(s) {
     return h('span', { class: 'stars', 'aria-hidden': 'true' }, [0, 1, 2].map((k) => h('span', { class: k < s ? '' : 'off' }, k < s ? '★' : '☆')));
   }
@@ -226,11 +237,19 @@
           due ? h('button', { type: 'button', class: 'chip hot', id: 'reviewHeroBtn', onclick: startReview }, `🔁 ${due} to review`) : null,
           h('span', { class: 'chip' }, `🔥 ${streak} day${streak === 1 ? '' : 's'}`))));
 
+    const backLevel = LEVELS.find((l) => `tile-${l.id}` === lastFocusId);
     const units = UNITS.map((u, ui) => {
       const m = unitMeta(ui);
       const lv = LEVELS.map((l, i) => ({ l, i })).filter((x) => x.l.unit === ui);
       const doneN = lv.filter((x) => stars(x.l.id) > 0).length;
-      return h('section', { class: 'unit', id: `unitsec${ui}`, style: `--u:${m.color}`, 'aria-labelledby': `unit${ui}` },
+      // Open by default: the current unit, units in progress, and the one you just came back from.
+      const def = (nl && nl.unit === ui) || (doneN > 0 && doneN < lv.length) || (backLevel && backLevel.unit === ui);
+      const expanded = unitOpen.has(ui) ? unitOpen.get(ui) : !!def;
+      const body = h('div', { class: 'unit-body', id: `unitbody${ui}`, hidden: !expanded });
+      const toggle = h('button', { type: 'button', class: 'btn ghost small unit-toggle', id: `unittoggle${ui}`, 'aria-expanded': String(expanded), 'aria-controls': `unitbody${ui}`,
+        'aria-label': `${expanded ? 'Hide' : 'Show'} levels for unit ${ui + 1}`,
+        onclick: () => setUnitOpen(ui, body.hidden) }, expanded ? 'Hide' : 'Show');
+      const sec = h('section', { class: `unit ${expanded ? '' : 'collapsed'}`, id: `unitsec${ui}`, style: `--u:${m.color}`, 'aria-labelledby': `unit${ui}` },
         h('div', { class: 'unit-head' },
           h('span', { class: 'unit-ico', 'aria-hidden': 'true' }, m.icon),
           h('div', { class: 'unit-titles' },
@@ -239,9 +258,10 @@
           h('div', { class: 'unit-count' },
             h('b', {}, `${doneN} / ${lv.length}`), h('span', { class: 'note' }, ' done'),
             doneN === lv.length ? h('div', {}, h('span', { class: 'done-chip' }, '✓ Complete')) : null,
-            h('div', { class: 'mini-bar', 'aria-hidden': 'true' }, h('span', { style: `width:${Math.round((doneN / lv.length) * 100)}%` })))),
-        h('p', { class: 'desc' }, u.desc),
-        h('div', { class: 'tiles' }, lv.map(({ l, i }) => {
+            h('div', { class: 'mini-bar', 'aria-hidden': 'true' }, h('span', { style: `width:${Math.round((doneN / lv.length) * 100)}%` }))),
+          toggle),
+        body);
+      body.append(h('p', { class: 'desc' }, u.desc), h('div', { class: 'tiles' }, lv.map(({ l, i }) => {
           const open = isUnlocked(i);
           const s = stars(l.id);
           const label = `${l.kind === 'test' ? 'Unit test' : `Level ${i + 1}`}: ${l.title}. ${open ? (s ? `${s} of 3 stars` : 'Not done yet') : 'Locked'}`;
@@ -254,6 +274,7 @@
           h('span', { class: 'name', 'aria-hidden': 'true' }, l.kind === 'test' ? 'Unit test' : l.title),
           starRow(s));
         })));
+      return sec;
     });
     const jump = h('nav', { class: 'card unit-jump', 'aria-label': 'Jump to a unit' },
       h('div', { class: 'kind' }, `Your path · ${UNITS.length} units`),
@@ -269,6 +290,7 @@
           'aria-label': `Unit ${ui + 1}: ${u.title}. ${doneN} of ${lv.length} done${cur ? ', you are here' : ''}${jst === 'locked' ? ', locked' : ''}`,
           title: `Unit ${ui + 1}: ${u.title}`,
           onclick: () => {
+            setUnitOpen(ui, true);
             document.getElementById(`unitsec${ui}`).scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
             document.getElementById(`unit${ui}`).focus({ preventScroll: true });
           },
@@ -492,6 +514,15 @@
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); quiz.answered ? next() : check(); } });
       card.append(input, h('div', { class: 'accents', role: 'group', 'aria-label': 'Insert special letter' },
         ['á', 'é', 'í', 'ó', 'ú', 'ñ', 'ü', '¿', '¡'].map((ch) => h('button', { type: 'button', onclick: () => insertChar(input, ch), 'aria-label': `Insert ${ch}` }, ch))));
+      const hintBtn = h('button', { type: 'button', class: 'btn ghost small', id: 'hintBtn', onclick: () => {
+        if (quiz.answered) return;
+        const target = show(q.item.es); const cur = input.value;
+        let n = 0; while (n < cur.length && n < target.length && cur[n].toLowerCase() === target[n].toLowerCase()) n++;
+        input.value = target.slice(0, Math.min(target.length, n + 1));
+        q.hinted = true; input.focus();
+        announce(`Hint: ${input.value}`);
+      } }, '💡 Hint');
+      card.append(h('div', { class: 'hint-row' }, hintBtn, h('span', { class: 'note' }, 'Each hint shows one more letter. A hinted answer earns half XP.')));
       controls.append(h('span', { class: 'note' }, quiz.strict ? 'In Verb Gym accents count: hablo (I speak) and habló (he spoke) are different words.' : 'Accents count — but a missing accent only costs you a warning.'), checkBtn);
       setTimeout(() => input.focus(), 0);
     } else if (q.type === 'build') {
@@ -620,7 +651,7 @@
         }
       }
     }
-    quiz.xp += ok ? (q.retry ? 3 : quiz.practice ? 5 : 10) : 0;
+    quiz.xp += ok ? (q.retry ? 3 : quiz.practice || q.hinted ? 5 : 10) : 0;
     const shownMeaning = q.meaning || item;
 
     const fb = h('div', { class: `feedback ${ok ? 'good' : 'bad'}`, role: 'status' });

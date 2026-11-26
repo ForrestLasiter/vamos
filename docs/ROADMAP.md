@@ -58,6 +58,13 @@
 - **10 more stories** (60), **537 more recordings** (3,219 clips, 12 MB).
 - **Flashcards** on every level preview (flip with click/Space, arrows, shuffle, English-first).
 
+## v0.11.0 — done (2026-11-26)
+- **Units 61–70** (+60 levels → 420): music & culture, law & safety, plants & gardens, conversation skills, verbs like gustar, diminutives & nicknames, quantities, money talk, moods & changes, describing things.
+- **10 more stories** (70), **532 more recordings** (3,751 clips, 14 MB).
+- Collapsible unit cards (current/in-progress open), jump bar opens its unit.
+- 💡 Hint button on typing questions (one letter per click, half XP).
+- Validator rejects duplicate unit icons.
+
 ## Later ideas
 - Speaking practice (microphone).
 - In-app updater — deferred (2026-11-26) until the app is finished. The code repo is private, so updates will need a public releases-only repo or another host; decide then.
