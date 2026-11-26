@@ -122,7 +122,7 @@
             `Continue: ${LEVELS[nextIdx].title}`)),
       h('div', { class: 'goal' },
         h('div', { id: 'goalLabel' }, `Daily goal: ${tx} / ${goal} XP`, tx >= goal ? ' ✅' : ''),
-        h('div', { class: 'bar', role: 'progressbar', 'aria-labelledby': 'goalLabel', 'aria-valuemin': 0, 'aria-valuemax': goal, 'aria-valuenow': Math.min(tx, goal) },
+        h('div', { class: 'bar', role: 'progressbar', 'aria-labelledby': 'goalLabel', 'aria-valuemin': 0, 'aria-valuemax': goal, 'aria-valuenow': Math.min(tx, goal), 'aria-valuetext': `${tx} of ${goal} XP today` },
           h('span', { style: `width:${pct}%` }))));
 
     const units = UNITS.map((u, ui) => {
@@ -242,7 +242,7 @@
     const pct = Math.round((quiz.i / quiz.questions.length) * 100);
     const top = h('div', { class: 'lesson-top' },
       h('button', { type: 'button', class: 'btn ghost', onclick: quitQuiz, 'aria-label': 'Quit lesson' }, '✕ Quit'),
-      h('div', { class: 'bar', role: 'progressbar', 'aria-label': 'Lesson progress', 'aria-valuemin': 0, 'aria-valuemax': quiz.questions.length, 'aria-valuenow': quiz.i },
+      h('div', { class: 'bar', role: 'progressbar', 'aria-label': 'Lesson progress', 'aria-valuemin': 0, 'aria-valuemax': quiz.questions.length, 'aria-valuenow': quiz.i, 'aria-valuetext': `Question ${quiz.i + 1} of ${quiz.questions.length}` },
         h('span', { style: `width:${pct}%` })),
       h('span', { class: 'note' }, `${quiz.i + 1} / ${quiz.questions.length}`));
     const card = h('div', { class: 'card', id: 'qcard' },
@@ -337,7 +337,7 @@
         m.left = m.right = null;
         L.btn.setAttribute('aria-pressed', 'false'); R.btn.setAttribute('aria-pressed', 'false');
         if (L.it === R.it) {
-          [L.btn, R.btn].forEach((b) => { b.classList.add('done'); b.disabled = true; });
+          [L.btn, R.btn].forEach((b) => { b.classList.add('done'); b.disabled = true; b.append(h('span', { class: 'mark' }, h('span', { 'aria-hidden': 'true' }, '✓'), h('span', { class: 'sr-only' }, ' matched'))); });
           m.done++; beep(true); announce(`Match: ${show(L.it.es)} means ${L.it.en}`);
           const nextBtn = card.querySelector('.match .opt:not(.done)');
           if (nextBtn) nextBtn.focus();
@@ -363,8 +363,8 @@
       result = q.options[ui.selected] === q.item ? 'exact' : 'wrong';
       document.querySelectorAll('#qcard .options .opt').forEach((b, idx) => {
         b.disabled = true;
-        if (q.options[idx] === q.item) b.classList.add('right');
-        else if (idx === ui.selected) b.classList.add('wrong');
+        if (q.options[idx] === q.item) { b.classList.add('right'); b.append(h('span', { class: 'mark' }, h('span', { 'aria-hidden': 'true' }, '✓ '), 'Correct')); }
+        else if (idx === ui.selected) { b.classList.add('wrong'); b.append(h('span', { class: 'mark' }, h('span', { 'aria-hidden': 'true' }, '✗ '), 'Your answer')); }
       });
     } else if (q.type === 'type') {
       const input = $('#answer');

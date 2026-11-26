@@ -2,7 +2,7 @@
 // Checks the course content for mistakes that would break questions.
 const fs = require('fs'); const path = require('path'); const vm = require('vm');
 const ctx = { window: {} };
-vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'levels.js'), 'utf8'), ctx);
+for (const f of ['levels.js', 'levels2.js']) vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8'), ctx);
 const units = ctx.window.VAMOS_UNITS;
 let problems = 0, levels = 0, items = 0;
 const bad = (m) => { problems++; console.log('  ✗ ' + m); };

@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -20,9 +20,25 @@ ipcMain.handle('store:save', (_e, data) => {
   return true;
 });
 
+// Remember window size/position between runs (only reused if it is still on a connected screen).
+const boundsFile = () => path.join(app.getPath('userData'), 'window.json');
+function loadBounds() {
+  try {
+    const b = JSON.parse(fs.readFileSync(boundsFile(), 'utf8'));
+    const visible = screen.getAllDisplays().some((d) => {
+      const a = d.workArea;
+      return b.x >= a.x - 50 && b.y >= a.y - 50 && b.x + 200 <= a.x + a.width && b.y + 100 <= a.y + a.height;
+    });
+    return visible ? b : null;
+  } catch { return null; }
+}
+
 function createWindow() {
+  const saved = SMOKE ? null : loadBounds();
   const win = new BrowserWindow({
     width: 1100, height: 800, minWidth: 760, minHeight: 600,
+    ...(saved ? { x: saved.x, y: saved.y, width: saved.width, height: saved.height } : {}),
+    icon: path.join(__dirname, 'src', 'icon.png'),
     show: false, backgroundColor: '#0f172a', title: 'Vamos',
     autoHideMenuBar: true,
     webPreferences: {
@@ -32,7 +48,12 @@ function createWindow() {
   });
   win.loadFile(path.join(__dirname, 'src', 'index.html'), SMOKE ? { query: { smoke: '1' } } : undefined);
   if (SMOKE) require('./scripts/smoke-driver')(win, app);
-  else win.once('ready-to-show', () => win.show());
+  else {
+    win.once('ready-to-show', () => { if (saved && saved.maximized) win.maximize(); win.show(); });
+    win.on('close', () => {
+      try { fs.writeFileSync(boundsFile(), JSON.stringify({ ...win.getNormalBounds(), maximized: win.isMaximized() })); } catch {}
+    });
+  }
   // Keep all navigation inside the app.
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));

@@ -1,5 +1,5 @@
 :root {
-  --bg: #0f172a; --panel: #1e293b; --panel2: #273449; --line: #3b4a63;
+  --bg: #0f172a; --panel: #1e293b; --panel2: #273449; --line: #64748b;
   --text: #f1f5f9; --muted: #b6c2d4;
   --accent: #fbbf24; --accent-ink: #1c1917;
   --good: #4ade80; --good-bg: #14361f; --bad: #fca5a5; --bad-bg: #3f1a1a;
@@ -69,7 +69,10 @@ main:focus { outline: none; }
 .opt { font: inherit; text-align: left; background: var(--panel2); color: var(--text); border: 2px solid var(--line); border-radius: 12px; padding: 14px 16px; cursor: pointer; display: flex; gap: 10px; align-items: center; }
 .opt .key { font-size: 13px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 0 7px; }
 .opt:hover:not(:disabled) { border-color: var(--muted); }
-.opt[aria-pressed="true"] { border-color: var(--focus); background: #1d3557; }
+.opt[aria-pressed="true"] { border-color: var(--focus); background: #1d3557; box-shadow: 0 0 0 2px var(--focus) inset; }
+.opt .mark { margin-left: auto; font-weight: 700; }
+.opt.right .mark { color: var(--good); }
+.opt.wrong .mark { color: var(--bad); }
 .opt.right { border-color: var(--good); background: var(--good-bg); }
 .opt.wrong { border-color: #f87171; background: var(--bad-bg); }
 .answer-input { width: 100%; font: inherit; font-size: 22px; padding: 12px 14px; background: var(--bg); color: var(--text); border: 2px solid var(--line); border-radius: 12px; }
