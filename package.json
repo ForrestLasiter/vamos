@@ -1,8 +1,8 @@
 {
   "name": "vamos",
   "productName": "Vamos",
-  "version": "0.6.0",
-  "description": "Learn Spanish one level at a time - a desktop app with 120 levels.",
+  "version": "0.7.0",
+  "description": "Learn Spanish one level at a time - a desktop app with 180 levels.",
   "main": "main.js",
   "license": "MIT",
   "author": "Forrest Lasiter",

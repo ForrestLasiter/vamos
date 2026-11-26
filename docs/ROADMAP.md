@@ -37,6 +37,11 @@
 - "Unit complete!" banner + confetti after passing a unit test; ✓ Complete chip on finished units.
 - Friendlier empty states for Review and Weak words.
 
+## v0.7.0 — done (2026-11-26)
+- **Units 21–30** (+60 levels → 180): comparisons, relationships, chores & fixes, cooking, planet Earth, on the road, phones & internet, advice & feelings (subjunctive), what-if (conditionals), street Spanish.
+- **10 more stories** (30 total), **531 more recordings** (1,609 clips, 5.6 MB).
+- **Unit jump bar** on the home screen; validator now rejects a word repeated across levels.
+
 ## Later ideas
 - Speaking practice (microphone).
 - In-app updater — deferred (2026-11-26) until the app is finished. The code repo is private, so updates will need a public releases-only repo or another host; decide then.

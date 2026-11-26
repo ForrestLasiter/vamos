@@ -19,7 +19,9 @@
   const UNIT_META = [['👋', '#fbbf24'], ['👪', '#fb7185'], ['🍎', '#34d399'], ['🏠', '#38bdf8'], ['⏰', '#a78bfa'],
     ['🏙️', '#fb923c'], ['⚡', '#f472b6'], ['☀️', '#2dd4bf'], ['✈️', '#818cf8'], ['📜', '#a3e635'],
     ['🔮', '#c084fc'], ['💬', '#fbbf24'], ['📣', '#fb7185'], ['⚖️', '#38bdf8'], ['👉', '#34d399'],
-    ['⏳', '#fb923c'], ['🩺', '#f472b6'], ['💼', '#2dd4bf'], ['🎉', '#a78bfa'], ['📖', '#818cf8']];
+    ['⏳', '#fb923c'], ['🩺', '#f472b6'], ['💼', '#2dd4bf'], ['🎉', '#a78bfa'], ['📖', '#818cf8'],
+    ['📏', '#a3e635'], ['💞', '#fb7185'], ['🧹', '#38bdf8'], ['🍳', '#fb923c'], ['🌎', '#34d399'],
+    ['🚗', '#f472b6'], ['📱', '#818cf8'], ['💡', '#fbbf24'], ['🤔', '#c084fc'], ['🗣️', '#2dd4bf']];
   const unitMeta = (ui) => { const m = UNIT_META[ui % UNIT_META.length]; return { icon: m[0], color: m[1] }; };
   const SMOKE = new URLSearchParams(location.search).get('smoke') === '1';
   if (SMOKE) document.documentElement.classList.add('still'); // hidden test window can't run CSS animations
@@ -220,11 +222,11 @@
       const m = unitMeta(ui);
       const lv = LEVELS.map((l, i) => ({ l, i })).filter((x) => x.l.unit === ui);
       const doneN = lv.filter((x) => stars(x.l.id) > 0).length;
-      return h('section', { class: 'unit', style: `--u:${m.color}`, 'aria-labelledby': `unit${ui}` },
+      return h('section', { class: 'unit', id: `unitsec${ui}`, style: `--u:${m.color}`, 'aria-labelledby': `unit${ui}` },
         h('div', { class: 'unit-head' },
           h('span', { class: 'unit-ico', 'aria-hidden': 'true' }, m.icon),
           h('div', { class: 'unit-titles' },
-            h('h2', { id: `unit${ui}` }, `Unit ${ui + 1}: ${u.title}`),
+            h('h2', { id: `unit${ui}`, tabindex: '-1' }, `Unit ${ui + 1}: ${u.title}`),
             h('span', { class: 'es', lang: 'es' }, u.es)),
           h('div', { class: 'unit-count' },
             h('b', {}, `${doneN} / ${lv.length}`), h('span', { class: 'note' }, ' done'),
@@ -245,7 +247,26 @@
           starRow(s));
         })));
     });
-    main.replaceChildren(h('div', { class: 'wrap' }, hero, units));
+    const jump = h('nav', { class: 'card unit-jump', 'aria-label': 'Jump to a unit' },
+      h('div', { class: 'kind' }, `Your path · ${UNITS.length} units`),
+      h('div', { class: 'jump-row' }, UNITS.map((u, ui) => {
+        const lv = LEVELS.map((l, i) => ({ l, i })).filter((x) => x.l.unit === ui);
+        const doneN = lv.filter((x) => stars(x.l.id) > 0).length;
+        const anyOpen = lv.some((x) => isUnlocked(x.i));
+        const cur = nl && nl.unit === ui;
+        const m = unitMeta(ui);
+        const jst = doneN === lv.length ? 'done' : cur ? 'current' : anyOpen ? '' : 'locked';
+        return h('button', {
+          type: 'button', class: `jump ${jst}`, style: `--u:${m.color}`,
+          'aria-label': `Unit ${ui + 1}: ${u.title}. ${doneN} of ${lv.length} done${cur ? ', you are here' : ''}${jst === 'locked' ? ', locked' : ''}`,
+          title: `Unit ${ui + 1}: ${u.title}`,
+          onclick: () => {
+            document.getElementById(`unitsec${ui}`).scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+            document.getElementById(`unit${ui}`).focus({ preventScroll: true });
+          },
+        }, h('span', { 'aria-hidden': 'true' }, m.icon));
+      })));
+    main.replaceChildren(h('div', { class: 'wrap' }, hero, jump, units));
     const back = lastFocusId && document.getElementById(lastFocusId);
     if (back) { back.focus(); back.scrollIntoView({ block: 'center' }); } else main.focus();
   }

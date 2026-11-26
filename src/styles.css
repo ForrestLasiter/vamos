@@ -329,3 +329,21 @@ dialog { max-height: 92vh; overflow: auto; }
   background: linear-gradient(135deg, color-mix(in srgb, var(--u) 22%, transparent), transparent); font-size: 19px; font-weight: 750; }
 .banner .unit-ico { width: 48px; height: 48px; }
 input[type=range] { accent-color: var(--accent); }
+
+/* ---------- Unit jump bar ---------- */
+.unit-jump { padding: 14px 18px 16px; margin-bottom: 22px; }
+.jump-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.jump {
+  width: 46px; height: 46px; border-radius: 14px; border: 2px solid var(--line); font-size: 21px; cursor: pointer; position: relative;
+  display: grid; place-items: center; background: color-mix(in srgb, var(--u) 16%, var(--panel2)); transition: transform .12s ease, border-color .15s;
+}
+.jump:hover { border-color: var(--u); transform: translateY(-2px); }
+.jump.done::after {
+  content: "✓"; position: absolute; right: -6px; bottom: -6px; width: 19px; height: 19px; border-radius: 50%;
+  background: var(--good); color: var(--bg); font-size: 11px; font-weight: 900; display: grid; place-items: center;
+}
+.jump.current { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
+.jump.locked { opacity: .5; }
+.unit { scroll-margin-top: 14px; }
+.unit-titles h2:focus { outline: none; }
+.unit-titles h2:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; border-radius: 6px; }

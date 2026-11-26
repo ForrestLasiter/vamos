@@ -16,8 +16,12 @@ module.exports = function drive(win, app) {
   win.webContents.once('did-finish-load', async () => {
     try {
       await wait(500);
-      check(await js(`document.querySelectorAll('.tile').length === 120`), '120 level tiles on home');
-      check(await js(`document.querySelectorAll('.tile:disabled').length === 119`), 'only level 1 unlocked at start');
+      check(await js(`document.querySelectorAll('.tile').length === 180`), '180 level tiles on home');
+      check(await js(`document.querySelectorAll('.tile:disabled').length === 179`), 'only level 1 unlocked at start');
+      check(await js(`document.querySelectorAll('.jump').length === 30`), 'unit jump bar has 30 units');
+      await js(`document.querySelectorAll('.jump')[4].click()`);
+      check(await js(`document.activeElement && document.activeElement.id === 'unit4'`), 'jump bar moves focus to the chosen unit');
+      await js(`document.getElementById('main').scrollTop = 0`);
       await shot('1-home');
       await js(`__vamos.openLevel(0)`); await shot('2-preview');
       await js(`document.getElementById('startBtn').click()`);
