@@ -20,8 +20,11 @@
 6. **Achievements + Stats page** — badges (first level, 7-day streak, 1,000 XP, every unit…), words learned, accuracy, best streak.
 7. Test everything, bump to 0.2.0, rebuild installer.
 
+## v0.3.0 — done (2026-11-26)
+- Private GitHub backup: ForrestLasiter/vamos.
+- **Stories**: 20 reading stories (one per unit, unlocked by finishing a level in that unit), English per line or all at once, read-aloud when a Spanish voice exists, 3 questions each, 3 new badges.
+
 ## Later ideas
 - Bundled recorded audio so listening works without installing a Windows Spanish voice.
 - Speaking practice (microphone).
-- Short reading stories with comprehension questions.
-- GitHub repo + in-app updater (like StackDojo).
+- In-app updater (like StackDojo) — needs releases on the GitHub repo.

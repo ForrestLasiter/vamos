@@ -27,3 +27,18 @@ units.forEach((u, ui) => {
 });
 console.log(`${units.length} units, ${levels} levels (incl. unit tests), ${items} words/phrases`);
 if (problems) { console.log(`${problems} problem(s)`); process.exit(1); } else console.log('content OK');
+
+// Stories
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'stories.js'), 'utf8'), ctx);
+const stories = ctx.window.VAMOS_STORIES; let sp = 0;
+stories.forEach((st, i) => {
+  const where = `story ${i + 1} "${st.title}"`;
+  const fail = (m) => { sp++; console.log('  ✗ ' + where + ': ' + m); };
+  if (!(st.unit >= 1 && st.unit <= units.length)) fail('bad unit');
+  if (st.lines.length < 6) fail('fewer than 6 lines');
+  st.lines.forEach((l) => { if (l.length !== 2 || !l[0] || !l[1]) fail('malformed line'); });
+  if (st.questions.length !== 3) fail('needs 3 questions');
+  st.questions.forEach(([q, opts, a]) => { if (!q || opts.length !== 4 || new Set(opts).size !== 4 || !(a >= 0 && a < 4)) fail('bad question: ' + q); });
+});
+if (new Set(stories.map((s) => s.unit)).size !== units.length) { sp++; console.log('  ✗ not exactly one story per unit'); }
+console.log(`${stories.length} stories`); if (sp) process.exit(1); else console.log('stories OK');

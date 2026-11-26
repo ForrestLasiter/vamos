@@ -112,7 +112,7 @@
   // ---------- Header ----------
   function renderStats() {
     const done = LEVELS.filter((l) => stars(l.id) > 0).length;
-    $('#streakStat').replaceChildren('🔥 ', h('b', {}, streakNow()), ' day streak');
+    $('#streakStat').replaceChildren('🔥 ', h('b', {}, streakNow()), ' streak');
     $('#xpStat').replaceChildren('⭐ ', h('b', {}, state.xp), ' XP');
     $('#levelStat').replaceChildren('🏁 ', h('b', {}, done), ` / ${LESSON_COUNT} levels`);
     const due = dueItems().length;
@@ -270,7 +270,7 @@
     const checkBtn = h('button', { type: 'button', class: 'btn primary big', id: 'checkBtn', onclick: check, disabled: q.type !== 'type' }, 'Check');
 
     if (q.type === 'mc_es_en' || q.type === 'mc_en_es' || q.type === 'listen') {
-      if (q.type === 'mc_es_en') card.append(h('h1', { class: 'prompt' }, speakBtn(q.item.es), es(show(q.item.es))));
+      if (q.type === 'mc_es_en') card.append(q.prompt ? h('h1', { class: 'prompt' }, q.prompt()) : h('h1', { class: 'prompt' }, speakBtn(q.item.es), es(show(q.item.es))));
       if (q.type === 'mc_en_es') card.append(h('h1', { class: 'prompt' }, q.prompt ? q.prompt() : q.item.en));
       if (q.type === 'listen') {
         card.append(h('div', { class: 'prompt' }, speakBtn(q.item.es, 'huge'), h('span', { class: 'note' }, 'Press the speaker (or Space) to hear it again.')));
@@ -406,8 +406,8 @@
     beep(ok);
     if (!q.retry) { quiz.total++; if (ok) quiz.correct++; state.stats.questions++; if (ok) state.stats.correct++; }
     if (ok && q.type === 'type' && !accentWarn) state.stats.perfectTyped++;
-    if (item && !quiz.gym) srsGrade(item, ok);
-    if (item && !quiz.gym) {
+    if (item && !quiz.noWords) srsGrade(item, ok);
+    if (item && !quiz.noWords) {
       const w = state.words[item.es] || (state.words[item.es] = { r: 0, w: 0 });
       if (ok) w.r++; else w.w++;
       if (!ok) {
@@ -428,6 +428,11 @@
     if (q.type === 'match') {
       text.append(h('div', { class: 'title' }, ok ? '¡Perfecto!' : 'Done!'), h('div', {}, note));
       spoken = note;
+    } else if (q.story) {
+      const title = ok ? pickPraise() : 'Not quite.';
+      text.append(h('div', { class: 'title' }, title));
+      if (!ok) text.append(h('div', {}, 'Correct answer: ', h('b', {}, item.en)));
+      spoken = ok ? title : `Not quite. The answer is ${item.en}`;
     } else {
       const title = ok ? (accentWarn ? 'Correct!' : pickPraise()) : 'Not quite.';
       text.append(h('div', { class: 'title' }, title));
@@ -468,6 +473,13 @@
     }
     if (quiz.mode === 'review') state.stats.reviews++;
     if (quiz.mode === 'gym') state.stats.gym++;
+    if (quiz.mode === 'story') {
+      state.stories = state.stories || {};
+      const rec = state.stories[quiz.storyIdx] || { best: 0, reads: 0 };
+      rec.best = Math.max(rec.best, quiz.correct); rec.reads++;
+      state.stories[quiz.storyIdx] = rec;
+      quiz.xp += 10; // reading bonus
+    }
     let xp = quiz.xp + s * 5;
     if (L && L.kind === 'test' && s) xp = Math.round(xp * 1.5);
     const prev = L ? stars(L.id) : 0;
@@ -492,7 +504,7 @@
     const idx = L ? LEVELS.indexOf(L) : -1;
     const passed = quiz.practice || s >= 1;
     const nextIdx = idx >= 0 && idx + 1 < LEVELS.length && isUnlocked(idx + 1) ? idx + 1 : -1;
-    const headline = quiz.mode === 'review' ? 'Daily review done!' : quiz.mode === 'gym' ? 'Verb Gym workout done!' : quiz.practice ? 'Practice complete!'
+    const headline = quiz.mode === 'story' ? (quiz.correct === quiz.total ? '¡Perfecto! You understood the whole story.' : 'Story finished!') : quiz.mode === 'review' ? 'Daily review done!' : quiz.mode === 'gym' ? 'Verb Gym workout done!' : quiz.practice ? 'Practice complete!'
       : s === 3 ? '¡Perfecto! Three stars!' : s >= 1 ? '¡Bien hecho! Level passed.'
         : L.kind === 'test' ? 'Not passed yet — you need 80%.' : 'Not passed yet — you need 60%.';
     const card = h('div', { class: 'card' },
@@ -509,7 +521,8 @@
       h('div', { class: 'controls' },
         h('button', { type: 'button', class: 'btn ghost', onclick: renderHome }, 'Home'),
         h('div', { style: 'display:flex;gap:10px' },
-          h('button', { type: 'button', class: 'btn', onclick: quiz.again || (() => startQuiz(L)) }, quiz.practice ? 'Go again' : 'Try again'),
+          h('button', { type: 'button', class: 'btn', onclick: quiz.again || (() => startQuiz(L)) }, quiz.mode === 'story' ? 'Read again' : quiz.practice ? 'Go again' : 'Try again'),
+          quiz.mode === 'story' ? h('button', { type: 'button', class: 'btn primary big', id: 'allStoriesBtn', onclick: renderStories }, 'All stories →') : null,
           passed && nextIdx > 0 ? h('button', { type: 'button', class: 'btn primary big', id: 'nextLevelBtn', onclick: () => openLevel(nextIdx) }, 'Next level →') : null)));
     main.replaceChildren(h('div', { class: 'wrap' }, card));
     announce(`${headline} ${Math.round(acc * 100)} percent. ${xp} XP earned.`);
@@ -609,7 +622,69 @@
         questions.push(Object.assign(base, { type: 'mc_en_es', options: shuffle([item, ...opts]) }));
       }
     }
-    runQuiz({ id: 'gym', unit: -1, kind: 'practice', title: 'Verb Gym' }, questions, { practice: true, gym: true, strict: true, mode: 'gym', pools: [[]], again: startGym });
+    runQuiz({ id: 'gym', unit: -1, kind: 'practice', title: 'Verb Gym' }, questions, { practice: true, gym: true, noWords: true, strict: true, mode: 'gym', pools: [[]], again: startGym });
+  }
+
+  // ---------- Stories ----------
+  const STORIES = window.VAMOS_STORIES;
+  const storyUnlocked = (st) => state.settings.unlockAll || LEVELS.some((l) => l.unit === st.unit - 1 && stars(l.id) > 0);
+  const storiesRead = () => Object.keys(state.stories || {}).length;
+  function renderStories() {
+    quiz = null;
+    main.replaceChildren(h('div', { class: 'wrap' },
+      h('h1', {}, '📖 Stories'),
+      h('p', { class: 'note' }, 'Short stories that use the words from each unit. A story opens once you finish a level in its unit. Read it, tap "English" on any line you get stuck on, then answer 3 questions.'),
+      h('div', { class: 'tiles story-tiles' }, STORIES.map((st, i) => {
+        const open = storyUnlocked(st);
+        const rec = (state.stories || {})[i];
+        const label = `Story ${i + 1}, unit ${st.unit}: ${st.title}. ${open ? (rec ? `Best score ${rec.best} of ${st.questions.length}` : 'Not read yet') : 'Locked — finish a level in unit ' + st.unit}`;
+        return h('button', { type: 'button', id: `story-${i}`, class: 'tile', disabled: !open, 'aria-label': label, onclick: () => openStory(i) },
+          h('span', { class: 'num', 'aria-hidden': 'true' }, open ? `Unit ${st.unit}` : `🔒 Unit ${st.unit}`),
+          h('span', { class: 'name', lang: 'es', 'aria-hidden': 'true' }, st.es),
+          h('span', { class: 'note', 'aria-hidden': 'true' }, st.title),
+          h('span', { class: 'stars', 'aria-hidden': 'true' }, rec ? `✓ ${rec.best}/${st.questions.length}` : ''));
+      }))));
+    main.focus();
+  }
+  function openStory(i) {
+    quiz = null;
+    lastFocusId = `story-${i}`;
+    const st = STORIES[i];
+    const lines = h('ol', { class: 'story' }, st.lines.map(([sp, en], n) => {
+      const tid = `tr-${i}-${n}`;
+      const tr = h('p', { class: 'story-en', id: tid, hidden: true }, en);
+      const toggle = h('button', { type: 'button', class: 'btn ghost small', 'aria-expanded': 'false', 'aria-controls': tid, onclick: (e) => {
+        const openNow = tr.hidden; tr.hidden = !openNow; e.currentTarget.setAttribute('aria-expanded', String(openNow));
+      } }, 'English');
+      return h('li', {}, h('div', { class: 'story-line' }, speakBtn(sp), h('p', { lang: 'es', class: 'story-es' }, sp), toggle), tr);
+    }));
+    const showAll = h('button', { type: 'button', class: 'btn ghost', 'aria-pressed': 'false', onclick: (e) => {
+      const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+      e.currentTarget.setAttribute('aria-pressed', String(on));
+      e.currentTarget.textContent = on ? 'Hide all English' : 'Show all English';
+      lines.querySelectorAll('.story-en').forEach((p) => { p.hidden = !on; });
+      lines.querySelectorAll('[aria-controls]').forEach((b) => b.setAttribute('aria-expanded', String(on)));
+    } }, 'Show all English');
+    const readAll = hasVoice() ? h('button', { type: 'button', class: 'btn ghost', onclick: () => speak(st.lines.map((l) => l[0]).join(' ')) }, '🔊 Read it to me') : null;
+    main.replaceChildren(h('div', { class: 'wrap' }, h('div', { class: 'card' },
+      h('div', { class: 'kind' }, `Story ${i + 1} · Unit ${st.unit}`),
+      h('h1', {}, h('span', { lang: 'es' }, st.es)),
+      h('p', { class: 'note' }, st.title),
+      h('div', { class: 'story-tools' }, readAll, showAll),
+      lines,
+      h('div', { class: 'controls' },
+        h('button', { type: 'button', class: 'btn ghost', onclick: renderStories }, '← All stories'),
+        h('button', { type: 'button', class: 'btn primary big', id: 'storyQuizBtn', onclick: () => startStoryQuiz(i) }, 'Answer the questions →')))));
+    main.focus();
+  }
+  function startStoryQuiz(i) {
+    const st = STORIES[i];
+    const questions = st.questions.map(([q, opts, ans]) => {
+      const items = opts.map((o) => ({ es: o, en: o }));
+      return { type: 'mc_es_en', item: items[ans], options: shuffle(items.slice()), prompt: () => q, story: true, noSpeak: true, kindLabel: `Story question · ${st.es}` };
+    });
+    runQuiz({ id: `story${i}`, unit: -1, kind: 'practice', title: st.title }, questions,
+      { practice: true, noWords: true, mode: 'story', storyIdx: i, pools: [[]], again: () => openStory(i) });
   }
 
   // ---------- Achievements ----------
@@ -635,6 +710,9 @@
     { id: 'review20', icon: '🗝️', name: 'Never forget', desc: 'Finish 20 daily reviews', test: () => state.stats.reviews >= 20 },
     { id: 'gym1', icon: '🏋️', name: 'Gym rat', desc: 'Finish a Verb Gym workout', test: () => state.stats.gym >= 1 },
     { id: 'gym20', icon: '🦾', name: 'Verb machine', desc: 'Finish 20 Verb Gym workouts', test: () => state.stats.gym >= 20 },
+    { id: 'reader', icon: '📖', name: 'Bookworm', desc: 'Read your first story', test: () => storiesRead() >= 1 },
+    { id: 'reader10', icon: '📚', name: 'Story lover', desc: 'Read 10 stories', test: () => storiesRead() >= 10 },
+    { id: 'readerAll', icon: '🏛️', name: 'Library card', desc: `Read all ${STORIES.length} stories`, test: () => storiesRead() >= STORIES.length },
     { id: 'typist', icon: '⌨️', name: 'Accent ace', desc: 'Type 100 answers with perfect accents', test: () => state.stats.perfectTyped >= 100 },
   ];
   function awardBadges() {
@@ -662,7 +740,8 @@
         h('div', {}, h('b', {}, learned), 'words learned'),
         h('div', {}, h('b', {}, mastered), 'words mastered'),
         h('div', {}, h('b', {}, `${acc}%`), 'accuracy'),
-        h('div', {}, h('b', {}, dueItems().length), 'due for review')),
+        h('div', {}, h('b', {}, dueItems().length), 'due for review'),
+        h('div', {}, h('b', {}, `${storiesRead()} / ${STORIES.length}`), 'stories read')),
       h('p', { class: 'note' }, '"Mastered" means you have remembered it in reviews for a month or more.'),
       h('h2', {}, `Badges (${earned} / ${BADGES.length})`),
       h('ul', { class: 'badges' }, BADGES.map((b) => {
@@ -741,6 +820,7 @@
     $('#reviewBtn').addEventListener('click', leave(startReview));
     $('#gymBtn').addEventListener('click', leave(renderGym));
     $('#statsBtn').addEventListener('click', leave(renderStatsPage));
+    $('#storiesBtn').addEventListener('click', leave(renderStories));
     wireSettings();
     if ('speechSynthesis' in window) { speechSynthesis.onvoiceschanged = loadVoices; loadVoices(); }
     renderHome();
@@ -749,7 +829,7 @@
   // Test hooks for the automated smoke test only.
   if (new URLSearchParams(location.search).get('smoke') === '1') {
     window.__vamos = {
-      LEVELS, BADGES, startReview, renderGym, startGym, renderStatsPage, dueItems, get state() { return state; }, get quiz() { return quiz; }, openLevel, startQuiz, renderHome,
+      LEVELS, BADGES, STORIES, renderStories, openStory, startStoryQuiz, startReview, renderGym, startGym, renderStatsPage, dueItems, get state() { return state; }, get quiz() { return quiz; }, openLevel, startQuiz, renderHome,
       // Answer the current question correctly (or wrongly), then press Continue.
       answer(correct) {
         const q = quiz.questions[quiz.i];

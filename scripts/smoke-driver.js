@@ -82,6 +82,20 @@ module.exports = function drive(win, app) {
       check(await js(`['first','perfect','review1','gym1'].every((b) => __vamos.state.badges[b])`), 'badges awarded (first, perfect, review, gym)');
       await js(`__vamos.renderStatsPage()`); await shot('12-stats');
       check(await js(`document.querySelectorAll('.badges li').length === __vamos.BADGES.length`), 'stats page lists every badge');
+      // Stories: unit 1 story is open (level 1 done), unit 3 story is locked.
+      await js(`__vamos.renderStories()`);
+      check(await js(`!document.getElementById('story-0').disabled && document.getElementById('story-2').disabled`), 'stories unlock by unit');
+      await shot('13-stories');
+      await js(`__vamos.openStory(0)`);
+      await js(`document.querySelector('[aria-controls="tr-0-0"]').click()`);
+      check(await js(`!document.getElementById('tr-0-0').hidden && document.getElementById('tr-0-1').hidden`), 'English toggle shows one line');
+      await shot('14-story');
+      await js(`document.getElementById('storyQuizBtn').click()`);
+      await shot('15-story-q');
+      for (let n = 0; n < 10 && await js(`document.querySelector('#qcard') !== null`); n++) { await js(`__vamos.answer(true)`); await js(`__vamos.next()`); }
+      check(await js(`__vamos.state.stories[0].best === 3`), 'story score saved (3/3)');
+      check(await js(`!!__vamos.state.badges.reader`), 'Bookworm badge awarded');
+      await shot('16-story-done');
       check(errors.length === 0, 'no console errors' + (errors.length ? ': ' + [...new Set(errors)].join(' | ').slice(0, 600) : ''));
       console.log('Spanish voices:', await js(`speechSynthesis.getVoices().filter(v=>v.lang.startsWith('es')).map(v=>v.name).join(', ') || 'none'`));
       console.log('SMOKE PASS'); app.exit(0);
