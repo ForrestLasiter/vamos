@@ -390,3 +390,11 @@ input[type=range] { accent-color: var(--accent); }
 .unit-body[hidden] { display: none; }
 
 .hint-row { display: flex; gap: 12px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+
+/* ---------- Word of the day ---------- */
+.wotd { display: flex; align-items: center; gap: 18px; margin: -12px 0 30px; border-left: 5px solid var(--u); }
+.wotd-ico { font-size: 34px; flex: none; width: 58px; height: 58px; display: grid; place-items: center; border-radius: 16px; background: var(--panel2); border: 1px solid var(--hair); }
+.wotd-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.wotd-es { font-size: 26px; line-height: 1.2; }
+.wotd-en { color: var(--muted); font-size: 17px; }
+.wotd .note { margin-top: 4px; }

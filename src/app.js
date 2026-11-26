@@ -209,6 +209,27 @@
   function starRow(s) {
     return h('span', { class: 'stars', 'aria-hidden': 'true' }, [0, 1, 2].map((k) => h('span', { class: k < s ? '' : 'off' }, k < s ? '★' : '☆')));
   }
+  // ---------- Word of the day ----------
+  // The same word all day, a new one tomorrow (picked from the whole course by the date).
+  function wordOfDay(d = new Date()) {
+    const all = LEVELS.filter((l) => l.kind === 'lesson').flatMap((l) => l.items.map((it) => ({ es: it.es, en: it.en, unit: l.unit, title: l.title })));
+    let x = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+    x = Math.imul(x ^ (x >>> 16), 0x45d9f3b); x = Math.imul(x ^ (x >>> 16), 0x45d9f3b); x ^= x >>> 16;
+    return all[(x >>> 0) % all.length];
+  }
+  function wordOfDayCard() {
+    const w = wordOfDay(); const m = unitMeta(w.unit);
+    const known = !!state.words[w.es];
+    return h('section', { class: 'card wotd rise', id: 'wotd', style: `--u:${m.color}`, 'aria-label': 'Word of the day' },
+      h('span', { class: 'wotd-ico', 'aria-hidden': 'true' }, m.icon),
+      h('div', { class: 'wotd-text' },
+        h('span', { class: 'kind' }, 'Palabra del día · Word of the day'),
+        h('b', { lang: 'es', class: 'wotd-es' }, show(w.es)),
+        h('span', { class: 'wotd-en' }, w.en),
+        h('span', { class: 'note' }, `From Unit ${w.unit + 1}: ${UNITS[w.unit].title} · ${w.title}${known ? ' · you\'ve practiced this one' : ''}`)),
+      speakBtn(w.es));
+  }
+
   function renderHome() {
     quiz = null;
     setScreen(null, renderHome);
@@ -298,7 +319,7 @@
           },
         }, h('span', { 'aria-hidden': 'true' }, m.icon));
       })));
-    main.replaceChildren(h('div', { class: 'wrap' }, hero, jump, units));
+    main.replaceChildren(h('div', { class: 'wrap' }, hero, wordOfDayCard(), jump, units));
     const back = lastFocusId && document.getElementById(lastFocusId);
     if (back) { back.focus(); back.scrollIntoView({ block: 'center' }); } else main.focus();
   }
@@ -1158,7 +1179,7 @@
   // Test hooks for the automated smoke test only.
   if (new URLSearchParams(location.search).get('smoke') === '1') {
     window.__vamos = {
-      AUDIO, canSay, applyTheme, renderWords, renderFlashcards, confettiForTest: () => confetti(), renderQuestionForTest: () => renderQuestion(), LEVELS, BADGES, STORIES, renderStories, openStory, startStoryQuiz, startReview, renderGym, startGym, renderStatsPage, dueItems, get state() { return state; }, get quiz() { return quiz; }, openLevel, startQuiz, renderHome,
+      AUDIO, canSay, applyTheme, wordOfDay, renderWords, renderFlashcards, confettiForTest: () => confetti(), renderQuestionForTest: () => renderQuestion(), LEVELS, BADGES, STORIES, renderStories, openStory, startStoryQuiz, startReview, renderGym, startGym, renderStatsPage, dueItems, get state() { return state; }, get quiz() { return quiz; }, openLevel, startQuiz, renderHome,
       // Answer the current question correctly (or wrongly), then press Continue.
       answer(correct) {
         const q = quiz.questions[quiz.i];

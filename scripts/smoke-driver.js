@@ -16,9 +16,12 @@ module.exports = function drive(win, app) {
   win.webContents.once('did-finish-load', async () => {
     try {
       await wait(500);
-      check(await js(`document.querySelectorAll('.tile').length === 420`), '420 level tiles on home');
-      check(await js(`document.querySelectorAll('.tile:disabled').length === 419`), 'only level 1 unlocked at start');
-      check(await js(`document.querySelectorAll('.jump').length === 70`), 'unit jump bar has 70 units');
+      check(await js(`document.querySelectorAll('.tile').length === 490`), '490 level tiles on home');
+      check(await js(`document.querySelectorAll('.tile:disabled').length === 489`), 'only level 1 unlocked at start');
+      check(await js(`document.querySelectorAll('.jump').length === 80`), 'unit jump bar has 80 units');
+      check(await js(`(() => { const w = __vamos.wordOfDay(); const el = document.querySelector('#wotd .wotd-es'); return !!el && el.textContent === w.es.split('/')[0] && !!document.querySelector('#wotd .speak'); })()`), 'word of the day card shows today\'s word with a listen button');
+      check(await js(`__vamos.wordOfDay(new Date(2026, 0, 5)).es === __vamos.wordOfDay(new Date(2026, 0, 5)).es && new Set([1,2,3,4,5,6,7].map((d) => __vamos.wordOfDay(new Date(2026, 0, d)).es)).size >= 6`), 'word of the day is stable per date and changes day to day');
+      await shot('0-home-top');
       check(await js(`!document.getElementById('unitbody0').hidden && document.getElementById('unitbody2').hidden`), 'current unit open, later units collapsed');
       await js(`document.getElementById('unittoggle2').click()`);
       check(await js(`!document.getElementById('unitbody2').hidden && document.getElementById('unittoggle2').getAttribute('aria-expanded') === 'true'`), 'Show button expands a unit');
@@ -121,7 +124,7 @@ module.exports = function drive(win, app) {
         listenSeen = await js(`__vamos.quiz.questions.some((q) => q.type === 'listen')`);
       }
       check(listenSeen, 'listening questions appear in lessons');
-      await js(`__vamos.renderHome(); __vamos.startQuiz(__vamos.LEVELS[0]); __vamos.quiz.i = __vamos.quiz.questions.findIndex((x) => x.type === 'listen'); __vamos.renderQuestionForTest()`);
+      await js(`__vamos.renderHome(); for (let k = 0; k < 30; k++) { __vamos.startQuiz(__vamos.LEVELS[0]); if (__vamos.quiz.questions.some((x) => x.type === 'listen')) break; } __vamos.quiz.i = __vamos.quiz.questions.findIndex((x) => x.type === 'listen'); __vamos.renderQuestionForTest()`);
       await shot('17-listen');
       // Typing hint.
       const hinted = await js(`(() => {

@@ -65,6 +65,11 @@
 - 💡 Hint button on typing questions (one letter per click, half XP).
 - Validator rejects duplicate unit icons.
 
+## v0.12.0 — done (2026-11-26)
+- **Units 71–80** (+70 levels → 490): farm & ranch, tools & building, computers, emergencies, the great outdoors, cars & mechanics, history, government & voting, idioms with tener/dar/hacer, running errands.
+- **10 more stories** (80), **602 more recordings** (4,353 clips, 16.5 MB).
+- 📅 Palabra del día — a word of the day on the home screen (same word all day, new one tomorrow).
+
 ## Later ideas
 - Speaking practice (microphone).
 - In-app updater — deferred (2026-11-26) until the app is finished. The code repo is private, so updates will need a public releases-only repo or another host; decide then.
