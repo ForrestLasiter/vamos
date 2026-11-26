@@ -34,34 +34,54 @@
 
   <dialog id="settings" aria-labelledby="settingsTitle">
     <form method="dialog" class="settings-form">
-      <h2 id="settingsTitle">Settings</h2>
-      <label class="row"><input type="checkbox" id="setSound"> Sound effects</label>
-      <label class="row"><input type="checkbox" id="setUnlock"> Unlock all levels (if you already know some Spanish)</label>
-      <label class="col" for="setGoal">Daily XP goal
-        <select id="setGoal">
-          <option value="30">30 XP — casual</option>
-          <option value="50">50 XP — regular</option>
-          <option value="100">100 XP — serious</option>
-          <option value="200">200 XP — intense</option>
-        </select>
-      </label>
-      <div id="voiceBox">
-        <label class="col" for="setVoice">Spanish voice
-          <select id="setVoice"></select>
-        </label>
-        <label class="col" for="setRate">Speaking speed <span id="rateVal"></span>
-          <input type="range" id="setRate" min="0.5" max="1.2" step="0.1">
-        </label>
-        <button type="button" class="btn ghost" id="testVoice">Test voice</button>
+      <div class="dialog-head">
+        <h2 id="settingsTitle">Settings</h2>
+        <button class="btn ghost small" value="close" aria-label="Close settings">✕</button>
       </div>
-      <p id="noVoice" class="note" hidden>
-        Using the built-in recorded voice. Optional: for a Windows voice too,
-        go to Windows Settings → Time &amp; language → Speech → Manage voices → Add voices → pick
-        "Español (México)" or "Español (España)". Then restart Vamos.
-      </p>
-      <div class="danger">
+
+      <section class="set-group" aria-labelledby="setLookH">
+        <h3 id="setLookH">🎨 Look</h3>
+        <fieldset class="seg">
+          <legend>Theme</legend>
+          <label><input type="radio" name="theme" value="dark"> 🌙 Dark</label>
+          <label><input type="radio" name="theme" value="light"> ☀️ Light</label>
+          <label><input type="radio" name="theme" value="system"> 🖥️ Match Windows</label>
+        </fieldset>
+      </section>
+
+      <section class="set-group" aria-labelledby="setSoundH">
+        <h3 id="setSoundH">🔊 Sound &amp; voice</h3>
+        <label class="row"><input type="checkbox" id="setSound"> Sound effects</label>
+        <div id="voiceBox" class="col-gap">
+          <label class="col" for="setVoice">Spanish voice
+            <select id="setVoice"></select>
+          </label>
+          <label class="col" for="setRate"><span>Speaking speed <span id="rateVal" class="note"></span></span>
+            <input type="range" id="setRate" min="0.5" max="1.2" step="0.1">
+          </label>
+          <div><button type="button" class="btn ghost small" id="testVoice">▶ Test voice</button></div>
+        </div>
+        <p id="noVoice" class="note" hidden></p>
+      </section>
+
+      <section class="set-group" aria-labelledby="setLearnH">
+        <h3 id="setLearnH">🎯 Learning</h3>
+        <label class="col" for="setGoal">Daily XP goal
+          <select id="setGoal">
+            <option value="30">30 XP — casual</option>
+            <option value="50">50 XP — regular</option>
+            <option value="100">100 XP — serious</option>
+            <option value="200">200 XP — intense</option>
+          </select>
+        </label>
+        <label class="row"><input type="checkbox" id="setUnlock"> Unlock all levels (if you already know some Spanish)</label>
+      </section>
+
+      <section class="set-group danger" aria-labelledby="setDangerH">
+        <h3 id="setDangerH">⚠️ Danger zone</h3>
         <button type="button" class="btn danger-btn" id="resetBtn">Reset all progress</button>
-      </div>
+      </section>
+
       <div class="dialog-actions"><button class="btn primary" value="close">Done</button></div>
     </form>
   </dialog>

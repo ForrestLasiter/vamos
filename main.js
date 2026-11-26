@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, Menu, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, screen, nativeTheme } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -35,11 +35,15 @@ function loadBounds() {
 
 function createWindow() {
   const saved = SMOKE ? null : loadBounds();
+  // Match the window's first paint to the chosen theme so there's no flash.
+  let theme = 'dark';
+  try { theme = JSON.parse(fs.readFileSync(storeFile(), 'utf8')).settings.theme || 'dark'; } catch {}
+  const light = theme === 'light' || (theme === 'system' && !nativeTheme.shouldUseDarkColors);
   const win = new BrowserWindow({
     width: 1100, height: 800, minWidth: 760, minHeight: 600,
     ...(saved ? { x: saved.x, y: saved.y, width: saved.width, height: saved.height } : {}),
     icon: path.join(__dirname, 'src', 'icon.png'),
-    show: false, backgroundColor: '#0f172a', title: 'Vamos',
+    show: false, backgroundColor: light ? '#f6f0e4' : '#0b1120', title: 'Vamos',
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),

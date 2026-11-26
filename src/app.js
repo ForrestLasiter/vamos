@@ -24,6 +24,18 @@
   const SMOKE = new URLSearchParams(location.search).get('smoke') === '1';
   if (SMOKE) document.documentElement.classList.add('still'); // hidden test window can't run CSS animations
   const reducedMotion = () => SMOKE || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const lightQuery = matchMedia('(prefers-color-scheme: light)');
+  function applyTheme() {
+    const t = state.settings.theme === 'system' ? (lightQuery.matches ? 'light' : 'dark') : state.settings.theme;
+    document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark';
+  }
+  lightQuery.addEventListener('change', () => { if (state.settings.theme === 'system') applyTheme(); });
+  // Which top-bar section is showing (aria-current), and how to redraw it after Settings closes.
+  let redraw = null;
+  function setScreen(navId, fn) {
+    redraw = fn;
+    document.querySelectorAll('.actions .btn').forEach((b) => { if (b.id === navId) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  }
   const ITEM_BY_ES = new Map(LEVELS.filter((l) => l.kind === 'lesson').flatMap((l) => l.items.map((it) => [it.es, it])));
   // Spaced repetition: after each correct review a word waits longer before it comes back.
   const SRS_DAYS = [0, 1, 3, 7, 14, 30, 60, 120];
@@ -33,7 +45,7 @@
     version: 2, xp: 0, levels: {}, words: {}, srs: {}, badges: {},
     stats: { questions: 0, correct: 0, bestStreak: 0, reviews: 0, gym: 0, perfectTyped: 0 },
     streak: { count: 0, last: null }, daily: { date: null, xp: 0 },
-    settings: { sound: true, rate: 0.9, voice: '', unlockAll: false, goal: 50 },
+    settings: { sound: true, rate: 0.9, voice: '', unlockAll: false, goal: 50, theme: 'dark' },
   };
   let state = structuredClone(DEFAULT);
   let saveTimer = null;
@@ -176,6 +188,7 @@
   }
   function renderHome() {
     quiz = null;
+    setScreen(null, renderHome);
     renderStats();
     const nextIdx = LEVELS.findIndex((l, i) => isUnlocked(i) && stars(l.id) === 0);
     const goal = state.settings.goal;
@@ -215,6 +228,7 @@
             h('span', { class: 'es', lang: 'es' }, u.es)),
           h('div', { class: 'unit-count' },
             h('b', {}, `${doneN} / ${lv.length}`), h('span', { class: 'note' }, ' done'),
+            doneN === lv.length ? h('div', {}, h('span', { class: 'done-chip' }, '✓ Complete')) : null,
             h('div', { class: 'mini-bar', 'aria-hidden': 'true' }, h('span', { style: `width:${Math.round((doneN / lv.length) * 100)}%` })))),
         h('p', { class: 'desc' }, u.desc),
         h('div', { class: 'tiles' }, lv.map(({ l, i }) => {
@@ -239,6 +253,7 @@
   // ---------- Level preview ----------
   function openLevel(i) {
     const l = LEVELS[i];
+    setScreen(null, () => openLevel(i));
     lastFocusId = `tile-${l.id}`;
     const list = l.kind === 'lesson'
       ? h('ul', { class: 'vocab', 'aria-label': 'Words in this level' }, l.items.map((it) =>
@@ -585,6 +600,7 @@
       : s === 3 ? '¡Perfecto! Three stars!' : s >= 1 ? '¡Bien hecho! Level passed.'
         : L.kind === 'test' ? 'Not passed yet — you need 80%.' : 'Not passed yet — you need 60%.';
     const xpEl = h('b', {}, `+${xp}`);
+    const unitDone = !!L && L.kind === 'test' && prev === 0 && s > 0;
     const card = h('div', { class: 'card result rise' },
       h('h1', {}, headline),
       quiz.practice ? null : h('div', { class: 'result-stars', role: 'img', 'aria-label': `${s} of 3 stars` }, [0, 1, 2].map((k) => h('span', { class: k < s ? 'on' : '' }, k < s ? '★' : '☆'))),
@@ -592,6 +608,9 @@
         h('div', {}, h('b', {}, `${Math.round(acc * 100)}%`), 'accuracy'),
         h('div', {}, xpEl, 'XP earned'),
         h('div', {}, h('b', {}, streakNow()), 'day streak')),
+      unitDone ? h('div', { class: 'banner', style: `--u:${unitMeta(L.unit).color}` },
+        h('span', { class: 'unit-ico', 'aria-hidden': 'true' }, unitMeta(L.unit).icon),
+        h('div', {}, `Unit ${L.unit + 1} complete! 🎉`, L.unit + 1 < UNITS.length ? h('div', { class: 'note' }, `Next up: Unit ${L.unit + 2} — ${UNITS[L.unit + 1].title}`) : h('div', { class: 'note' }, 'That was the final unit. ¡Increíble!'))) : null,
       !quiz.practice && prev === 0 && s > 0 && nextIdx > 0 ? h('p', { class: 'unlock' }, '🔓 New level unlocked: ', h('b', {}, LEVELS[nextIdx].title)) : null,
       newBadges.length ? h('div', { class: 'tip' }, h('strong', {}, '🏅 New badge' + (newBadges.length > 1 ? 's' : '') + ': '), newBadges.map((b) => `${b.icon} ${b.name}`).join(', ')) : null,
       quiz.missed.length ? h('div', { class: 'missed-box' }, h('h2', {}, 'Words to review'),
@@ -604,7 +623,7 @@
           passed && nextIdx > 0 ? h('button', { type: 'button', class: 'btn primary big', id: 'nextLevelBtn', onclick: () => openLevel(nextIdx) }, 'Next level →') : null)));
     main.replaceChildren(h('div', { class: 'wrap' }, card));
     countUp(xpEl, xp);
-    if (s === 3 || (quiz.practice && quiz.total > 0 && quiz.correct === quiz.total)) confetti();
+    if (s === 3 || unitDone || (quiz.practice && quiz.total > 0 && quiz.correct === quiz.total)) confetti();
     announce(`${headline} ${Math.round(acc * 100)} percent. ${xp} XP earned.`);
     main.focus();
     const nb = $('#nextLevelBtn'); if (nb) nb.focus();
@@ -639,9 +658,11 @@
 
   // ---------- Practice ----------
   function startPractice() {
+    setScreen('practiceBtn', startPractice);
     const played = LEVELS.filter((l) => l.kind === 'lesson' && state.levels[l.id]).flatMap((l) => l.items);
     if (played.length < 4) {
-      main.replaceChildren(h('div', { class: 'wrap' }, h('div', { class: 'card' },
+      main.replaceChildren(h('div', { class: 'wrap' }, h('div', { class: 'card empty rise' },
+        h('div', { class: 'big', 'aria-hidden': 'true' }, '🎯'),
         h('h1', {}, 'Nothing to practice yet'),
         h('p', {}, 'Finish a level or two first. Practice mixes the words you have missed most.'),
         h('button', { type: 'button', class: 'btn primary', onclick: renderHome }, 'Back home'))));
@@ -656,12 +677,14 @@
 
   // ---------- Daily review (spaced repetition) ----------
   function startReview() {
+    setScreen('reviewBtn', startReview);
     const due = shuffle(dueItems()).slice(0, 15);
     if (!due.length) {
       const total = Object.keys(state.srs).length;
       quiz = null;
-      main.replaceChildren(h('div', { class: 'wrap' }, h('div', { class: 'card' },
-        h('h1', {}, total ? 'All caught up! 🎉' : 'Nothing to review yet'),
+      main.replaceChildren(h('div', { class: 'wrap' }, h('div', { class: 'card empty rise' },
+        h('div', { class: 'big', 'aria-hidden': 'true' }, total ? '🎉' : '🧠'),
+        h('h1', {}, total ? 'All caught up!' : 'Nothing to review yet'),
         h('p', {}, total
           ? `You have ${total} words in your memory bank. Each one comes back on a schedule — 1 day, 3 days, a week, 2 weeks, a month — so it sticks for good. Check back tomorrow.`
           : 'Words you get right in lessons go into your memory bank, then come back here on a schedule so you never forget them.'),
@@ -682,6 +705,7 @@
   const gymPrefs = () => (state.gymPrefs = state.gymPrefs || { tenses: ['present'], set: 'all' });
   function renderGym() {
     quiz = null;
+    setScreen('gymBtn', renderGym);
     const p = gymPrefs();
     const tenseBoxes = Object.entries(VB.TENSES).map(([k, label]) => h('label', { class: 'row' },
       h('input', { type: 'checkbox', value: k, checked: p.tenses.includes(k), onchange: (e) => {
@@ -738,6 +762,7 @@
   const storiesRead = () => Object.keys(state.stories || {}).length;
   function renderStories() {
     quiz = null;
+    setScreen('storiesBtn', renderStories);
     main.replaceChildren(h('div', { class: 'wrap' },
       h('div', { class: 'page-head' }, h('span', { class: 'unit-ico', 'aria-hidden': 'true' }, '📖'), h('h1', { style: 'margin:0' }, 'Stories')),
       h('p', { class: 'note' }, 'Short stories that use the words from each unit. A story opens once you finish a level in its unit. Read it, tap "English" on any line you get stuck on, then answer 3 questions.'),
@@ -756,6 +781,7 @@
   }
   function openStory(i) {
     quiz = null;
+    setScreen('storiesBtn', () => openStory(i));
     lastFocusId = `story-${i}`;
     const st = STORIES[i];
     const lines = h('ol', { class: 'story' }, st.lines.map(([sp, en], n) => {
@@ -832,6 +858,7 @@
   // ---------- Stats ----------
   function renderStatsPage() {
     quiz = null;
+    setScreen('statsBtn', renderStatsPage);
     const learned = Object.keys(state.srs).length;
     const mastered = Object.values(state.srs).filter((r) => r.box >= 5).length;
     const acc = state.stats.questions ? Math.round((state.stats.correct / state.stats.questions) * 100) : 0;
@@ -875,12 +902,14 @@
     $('#setSound').checked = s.sound; $('#setUnlock').checked = s.unlockAll;
     $('#setGoal').value = String(s.goal); $('#setRate').value = String(s.rate);
     $('#rateVal').textContent = `${s.rate}×`;
+    document.querySelectorAll('input[name="theme"]').forEach((r) => { r.checked = r.value === (s.theme || 'dark'); });
     fillVoiceSelect();
     $('#settings').showModal();
   }
   function wireSettings() {
     const s = () => state.settings;
     $('#setSound').addEventListener('change', (e) => { s().sound = e.target.checked; save(); });
+    document.querySelectorAll('input[name="theme"]').forEach((r) => r.addEventListener('change', () => { s().theme = r.value; applyTheme(); save(); }));
     $('#setUnlock').addEventListener('change', (e) => { s().unlockAll = e.target.checked; save(); });
     $('#setGoal').addEventListener('change', (e) => { s().goal = Number(e.target.value); save(); });
     $('#setVoice').addEventListener('change', (e) => { s().voice = e.target.value; save(); });
@@ -892,7 +921,7 @@
       state = structuredClone(DEFAULT); state.settings = keep; save();
       $('#settings').close();
     });
-    $('#settings').addEventListener('close', () => { if (!inLesson()) renderHome(); });
+    $('#settings').addEventListener('close', () => { if (!inLesson()) (redraw || renderHome)(); });
   }
 
   // ---------- Keyboard ----------
@@ -921,6 +950,7 @@
       // Upgrading from v0.1: seed the memory bank with words already answered correctly.
       if (!saved.srs) for (const [k, w] of Object.entries(state.words)) if (w.r > 0 && ITEM_BY_ES.has(k)) state.srs[k] = { box: 1, due: dayKey() };
     }
+    applyTheme();
     $('#homeBtn').addEventListener('click', () => { if (!inLesson() || confirm('Leave this lesson? Your progress in it will be lost.')) renderHome(); });
     $('#practiceBtn').addEventListener('click', () => { if (!inLesson() || confirm('Leave this lesson? Your progress in it will be lost.')) startPractice(); });
     $('#settingsBtn').addEventListener('click', openSettings);
@@ -937,7 +967,7 @@
   // Test hooks for the automated smoke test only.
   if (new URLSearchParams(location.search).get('smoke') === '1') {
     window.__vamos = {
-      AUDIO, canSay, confettiForTest: () => confetti(), renderQuestionForTest: () => renderQuestion(), LEVELS, BADGES, STORIES, renderStories, openStory, startStoryQuiz, startReview, renderGym, startGym, renderStatsPage, dueItems, get state() { return state; }, get quiz() { return quiz; }, openLevel, startQuiz, renderHome,
+      AUDIO, canSay, applyTheme, confettiForTest: () => confetti(), renderQuestionForTest: () => renderQuestion(), LEVELS, BADGES, STORIES, renderStories, openStory, startStoryQuiz, startReview, renderGym, startGym, renderStatsPage, dueItems, get state() { return state; }, get quiz() { return quiz; }, openLevel, startQuiz, renderHome,
       // Answer the current question correctly (or wrongly), then press Continue.
       answer(correct) {
         const q = quiz.questions[quiz.i];

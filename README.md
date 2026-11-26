@@ -6,6 +6,7 @@ A desktop app (Electron) for learning Spanish, level by level.
 |---|---|
 | ![Home](docs/screenshots/home.png) | ![Lesson](docs/screenshots/lesson.png) |
 | ![Level preview](docs/screenshots/level.png) | ![Results](docs/screenshots/results.png) |
+| ![Light theme](docs/screenshots/home-light.png) | |
 
 - **20 units, 120 levels** (100 lessons + a unit test closing each unit), 917 words and phrases — from "hola" to commands, por/para, pronouns, the perfect tenses, health, money, faith, and storytelling.
 - Each level opens with a grammar tip and the word list, then ~10 questions mixing: pick the meaning, pick the Spanish, **type it** (accent buttons included), **build the sentence** from a word bank, **match pairs**, and **listening** (when a Spanish voice is installed).
@@ -15,6 +16,7 @@ A desktop app (Electron) for learning Spanish, level by level.
 - **Verb Gym** — conjugation drills for 42 verbs in 5 tenses (accents count).
 - **Weak words** practice, XP, daily goal, day streak, **24 badges** and a **Stats** page.
 - Progress is saved on this PC only (`%APPDATA%\vamos\progress.json`). No accounts, no internet.
+- **Dark, light, or match-Windows theme** (Settings → Look).
 - Keyboard friendly: 1–4 picks an answer, Enter checks/continues.
 
 ## Run it

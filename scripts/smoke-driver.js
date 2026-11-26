@@ -3,11 +3,13 @@
 const fs = require('fs'); const path = require('path');
 module.exports = function drive(win, app) {
   const out = path.join(__dirname, '..', 'out'); fs.mkdirSync(out, { recursive: true });
-  const js = (code) => win.webContents.executeJavaScript(code, true);
+  const js = (code) => win.webContents.executeJavaScript(code, true)
+    .catch(() => { throw new Error(`step failed: ${code.slice(0, 200)} | page errors: ${errors.join(' | ').slice(0, 600) || 'none'}`); });
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const shot = async (name) => { win.webContents.invalidate(); await js('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))'); await wait(300); fs.writeFileSync(path.join(out, name + '.png'), (await win.webContents.capturePage()).toPNG()); };
   const errors = [];
   win.webContents.on('console-message', (e) => { if (e.level === 'error') errors.push(e.message); });
+  win.webContents.on('preload-error', (_e, _p, err) => errors.push(String(err)));
   const fail = (m) => { console.log('SMOKE FAIL: ' + m); app.exit(1); };
   const check = (cond, m) => { if (!cond) throw new Error(m); console.log('  ok  ' + m); };
 
@@ -114,6 +116,19 @@ module.exports = function drive(win, app) {
       await shot('17-listen');
       await js(`__vamos.confettiForTest()`); await wait(300);
       check(await js(`!document.getElementById('confetti')`), 'confetti is skipped when motion is reduced');
+      // Current-screen highlight in the top bar.
+      await js(`__vamos.renderStories()`);
+      check(await js(`document.getElementById('storiesBtn').getAttribute('aria-current') === 'page' && !document.getElementById('gymBtn').hasAttribute('aria-current')`), 'top bar marks the current screen');
+      // Light theme.
+      await js(`__vamos.state.settings.theme = 'light'; __vamos.applyTheme(); __vamos.renderHome()`);
+      check(await js(`document.documentElement.dataset.theme === 'light'`), 'light theme applies');
+      await shot('20-light-home');
+      await js(`__vamos.openLevel(1)`); await shot('21-light-preview');
+      await js(`__vamos.startQuiz(__vamos.LEVELS[1]); __vamos.answer(false)`); await shot('22-light-wrong');
+      await js(`__vamos.renderStatsPage()`); await shot('23-light-stats');
+      await js(`document.getElementById('settingsBtn').click()`); await shot('24-light-settings');
+      await js(`document.getElementById('settings').close(); __vamos.state.settings.theme = 'dark'; __vamos.applyTheme(); document.getElementById('settingsBtn').click()`); await shot('25-dark-settings');
+      await js(`document.getElementById('settings').close()`);
       check(errors.length === 0, 'no console errors' + (errors.length ? ': ' + [...new Set(errors)].join(' | ').slice(0, 600) : ''));
       console.log('Spanish voices:', await js(`speechSynthesis.getVoices().filter(v=>v.lang.startsWith('es')).map(v=>v.name).join(', ') || 'none'`));
       console.log('SMOKE PASS'); app.exit(0);
