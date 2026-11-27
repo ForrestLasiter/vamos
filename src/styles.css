@@ -236,6 +236,11 @@ button.chip:hover { background: var(--panel3); }
 .badges li.got { border-color: rgba(251, 191, 36, 0.6); background: linear-gradient(135deg, rgba(251, 191, 36, 0.10), var(--panel2)); }
 .badges li.locked .badge-icon { filter: grayscale(1); opacity: .6; }
 .badge-icon { font-size: 30px; width: 46px; text-align: center; }
+.badge-text { flex: 1; min-width: 0; }
+.badge-prog { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.badge-prog .bar { flex: 1; height: 8px; }
+.badge-prog .bar > span::after { display: none; }
+.badge-prog .note { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* ---------- Verb Gym ---------- */
 .gym-set { border: 1px solid var(--hair); border-radius: 14px; padding: 10px 16px 14px; margin: 0 0 14px; display: flex; flex-wrap: wrap; gap: 8px 22px; background: var(--panel2); }

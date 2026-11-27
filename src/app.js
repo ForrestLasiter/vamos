@@ -1039,32 +1039,57 @@
 
   // ---------- Achievements ----------
   const done = () => LEVELS.filter((l) => stars(l.id) > 0).length;
+  // Counters used by the badges; "n" lets locked badges show progress (e.g. 34 / 200).
+  const testsPassed = () => LEVELS.filter((l) => l.kind === 'test' && stars(l.id) > 0).length;
+  const threeStars = () => LEVELS.filter((l) => stars(l.id) === 3).length;
+  const wordsKnown = () => Object.keys(state.srs).length;
+  const wordsMastered = () => Object.values(state.srs).filter((r) => r.box >= 5).length;
+  const UNIT_COUNT = new Set(LEVELS.map((l) => l.unit)).size;
+  const B = (id, icon, name, desc, n, goal) => ({ id, icon, name, desc, n, goal, test: () => n() >= goal });
   const BADGES = [
-    { id: 'first', icon: '🌱', name: 'First steps', desc: 'Finish your first level', test: () => done() >= 1 },
-    { id: 'ten', icon: '🚶', name: 'On your way', desc: 'Finish 10 levels', test: () => done() >= 10 },
-    { id: 'thirty', icon: '🏃', name: 'Picking up speed', desc: 'Finish 30 levels', test: () => done() >= 30 },
-    { id: 'half', icon: '⛰️', name: 'Halfway there', desc: 'Finish 60 levels', test: () => done() >= 60 },
-    { id: 'all', icon: '🎓', name: 'Graduate', desc: `Finish all ${LESSON_COUNT} levels`, test: () => done() >= LESSON_COUNT },
-    { id: 'unit', icon: '🏆', name: 'Unit champion', desc: 'Pass a unit test', test: () => LEVELS.some((l) => l.kind === 'test' && stars(l.id) > 0) },
-    { id: 'units5', icon: '🥇', name: 'Five units down', desc: 'Pass 5 unit tests', test: () => LEVELS.filter((l) => l.kind === 'test' && stars(l.id) > 0).length >= 5 },
-    { id: 'perfect', icon: '⭐', name: 'Perfecto', desc: 'Get 3 stars on a level', test: () => LEVELS.some((l) => stars(l.id) === 3) },
-    { id: 'perfect25', icon: '🌟', name: 'Perfectionist', desc: 'Get 3 stars on 25 levels', test: () => LEVELS.filter((l) => stars(l.id) === 3).length >= 25 },
-    { id: 'streak3', icon: '🔥', name: 'Warming up', desc: 'Reach a 3-day streak', test: () => state.stats.bestStreak >= 3 },
-    { id: 'streak7', icon: '📅', name: 'One full week', desc: 'Reach a 7-day streak', test: () => state.stats.bestStreak >= 7 },
-    { id: 'streak30', icon: '💪', name: 'Unstoppable', desc: 'Reach a 30-day streak', test: () => state.stats.bestStreak >= 30 },
-    { id: 'xp1000', icon: '💎', name: '1,000 XP', desc: 'Earn 1,000 XP', test: () => state.xp >= 1000 },
-    { id: 'xp5000', icon: '👑', name: '5,000 XP', desc: 'Earn 5,000 XP', test: () => state.xp >= 5000 },
-    { id: 'words100', icon: '📚', name: 'Word collector', desc: 'Learn 100 words', test: () => Object.keys(state.srs).length >= 100 },
-    { id: 'words500', icon: '🧠', name: 'Walking dictionary', desc: 'Learn 500 words', test: () => Object.keys(state.srs).length >= 500 },
-    { id: 'review1', icon: '🔁', name: 'Memory keeper', desc: 'Finish a daily review', test: () => state.stats.reviews >= 1 },
-    { id: 'review20', icon: '🗝️', name: 'Never forget', desc: 'Finish 20 daily reviews', test: () => state.stats.reviews >= 20 },
-    { id: 'gym1', icon: '🏋️', name: 'Gym rat', desc: 'Finish a Verb Gym workout', test: () => state.stats.gym >= 1 },
-    { id: 'gym20', icon: '🦾', name: 'Verb machine', desc: 'Finish 20 Verb Gym workouts', test: () => state.stats.gym >= 20 },
-    { id: 'reader', icon: '📖', name: 'Bookworm', desc: 'Read your first story', test: () => storiesRead() >= 1 },
-    { id: 'reader10', icon: '📚', name: 'Story lover', desc: 'Read 10 stories', test: () => storiesRead() >= 10 },
-    { id: 'readerAll', icon: '🏛️', name: 'Library card', desc: `Read all ${STORIES.length} stories`, test: () => storiesRead() >= STORIES.length },
-    { id: 'typist', icon: '⌨️', name: 'Accent ace', desc: 'Type 100 answers with perfect accents', test: () => state.stats.perfectTyped >= 100 },
+    B('first', '🌱', 'First steps', 'Finish your first level', done, 1),
+    B('ten', '🚶', 'On your way', 'Finish 10 levels', done, 10),
+    B('thirty', '🏃', 'Picking up speed', 'Finish 30 levels', done, 30),
+    B('half', '⛰️', 'Sixty strong', 'Finish 60 levels', done, 60),
+    B('lv100', '💯', 'Century', 'Finish 100 levels', done, 100),
+    B('lv250', '🧗', 'Mountain climber', 'Finish 250 levels', done, 250),
+    B('all', '🎓', 'Graduate', `Finish all ${LESSON_COUNT} levels`, done, LESSON_COUNT),
+    B('unit', '🏆', 'Unit champion', 'Pass a unit test', testsPassed, 1),
+    B('units5', '🥇', 'Five units down', 'Pass 5 unit tests', testsPassed, 5),
+    B('units25', '🎖️', 'Quarter century', 'Pass 25 unit tests', testsPassed, 25),
+    B('unitsAll', '🏰', 'Grand champion', `Pass all ${UNIT_COUNT} unit tests`, testsPassed, UNIT_COUNT),
+    B('perfect', '⭐', 'Perfecto', 'Get 3 stars on a level', threeStars, 1),
+    B('perfect25', '🌟', 'Perfectionist', 'Get 3 stars on 25 levels', threeStars, 25),
+    B('perfect100', '✨', 'Flawless', 'Get 3 stars on 100 levels', threeStars, 100),
+    B('streak3', '🔥', 'Warming up', 'Reach a 3-day streak', () => state.stats.bestStreak, 3),
+    B('streak7', '📅', 'One full week', 'Reach a 7-day streak', () => state.stats.bestStreak, 7),
+    B('streak30', '💪', 'Unstoppable', 'Reach a 30-day streak', () => state.stats.bestStreak, 30),
+    B('streak100', '🌋', 'On fire', 'Reach a 100-day streak', () => state.stats.bestStreak, 100),
+    B('xp1000', '💎', '1,000 XP', 'Earn 1,000 XP', () => state.xp, 1000),
+    B('xp5000', '👑', '5,000 XP', 'Earn 5,000 XP', () => state.xp, 5000),
+    B('xp20000', '🪙', '20,000 XP', 'Earn 20,000 XP', () => state.xp, 20000),
+    B('words100', '📚', 'Word collector', 'Learn 100 words', wordsKnown, 100),
+    B('words500', '🧠', 'Walking dictionary', 'Learn 500 words', wordsKnown, 500),
+    B('words1000', '🗃️', 'Word hoarder', 'Learn 1,000 words', wordsKnown, 1000),
+    B('master100', '🎯', 'It stuck!', 'Master 100 words', wordsMastered, 100),
+    B('review1', '🔁', 'Memory keeper', 'Finish a daily review', () => state.stats.reviews, 1),
+    B('review20', '🗝️', 'Never forget', 'Finish 20 daily reviews', () => state.stats.reviews, 20),
+    B('gym1', '🏋️', 'Gym rat', 'Finish a Verb Gym workout', () => state.stats.gym, 1),
+    B('gym20', '🦾', 'Verb machine', 'Finish 20 Verb Gym workouts', () => state.stats.gym, 20),
+    B('reader', '📖', 'Bookworm', 'Read your first story', storiesRead, 1),
+    B('reader10', '📚', 'Story lover', 'Read 10 stories', storiesRead, 10),
+    B('reader50', '🛋️', 'Curled up reading', 'Read 50 stories', storiesRead, 50),
+    B('readerAll', '🏛️', 'Library card', `Read all ${STORIES.length} stories`, storiesRead, STORIES.length),
+    B('typist', '⌨️', 'Accent ace', 'Type 100 answers with perfect accents', () => state.stats.perfectTyped || 0, 100),
   ];
+  function badgeProgress(b) {
+    const cur = Math.max(0, Math.min(b.goal, Math.floor(b.n() || 0)));
+    const label = `${cur.toLocaleString()} / ${b.goal.toLocaleString()}`;
+    return h('span', { class: 'badge-prog' },
+      h('span', { class: 'bar', role: 'progressbar', 'aria-label': `${b.name} progress`, 'aria-valuemin': '0', 'aria-valuemax': String(b.goal), 'aria-valuenow': String(cur), 'aria-valuetext': label },
+        h('span', { style: `width:${Math.round((cur / b.goal) * 100)}%` })),
+      h('span', { class: 'note' }, label));
+  }
   function awardBadges() {
     const fresh = [];
     for (const b of BADGES) if (!state.badges[b.id] && b.test()) { state.badges[b.id] = dayKey(); fresh.push(b); }
@@ -1124,7 +1149,8 @@
         const got = state.badges[b.id];
         return h('li', { class: got ? 'got' : 'locked' },
           h('span', { class: 'badge-icon', 'aria-hidden': 'true' }, got ? b.icon : '🔒'),
-          h('span', {}, h('b', {}, b.name), h('br'), h('span', { class: 'note' }, b.desc + (got ? ` — earned ${got}` : ' — not earned yet'))));
+          h('span', { class: 'badge-text' }, h('b', {}, b.name), h('br'), h('span', { class: 'note' }, b.desc + (got ? ` — earned ${got}` : '')),
+            got ? null : badgeProgress(b)));
       })),
       h('div', { class: 'controls' }, h('button', { type: 'button', class: 'btn ghost', onclick: renderHome }, '← Back')))));
     main.focus();

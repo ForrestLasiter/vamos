@@ -75,6 +75,11 @@
 - **10 more stories** (90), 611 more recordings (4,964 clips, 19 MB).
 - 📆 Activity calendar on the Stats page (last 12 weeks, one square per day, shaded by XP vs. your daily goal).
 
+## v0.14.0 — done (2026-11-27)
+- **Units 91–100** (+70 levels → 630): gestures & movement, the neighborhood, life events, mistakes & apologies, polite requests, geography, shapes & materials, the many uses of "se", having guests over, everyday expressions.
+- **10 more stories** (100), 651 more recordings (5,615 clips, 21.7 MB).
+- 🏅 10 new long-term badges (34 total), and locked badges show a progress bar (e.g. "34 / 100").
+
 ## Later ideas
 - Speaking practice (microphone).
 - In-app updater — deferred (2026-11-26) until the app is finished. The code repo is private, so updates will need a public releases-only repo or another host; decide then.

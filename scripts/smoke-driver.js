@@ -16,9 +16,9 @@ module.exports = function drive(win, app) {
   win.webContents.once('did-finish-load', async () => {
     try {
       await wait(500);
-      check(await js(`document.querySelectorAll('.tile').length === 560`), '560 level tiles on home');
-      check(await js(`document.querySelectorAll('.tile:disabled').length === 559`), 'only level 1 unlocked at start');
-      check(await js(`document.querySelectorAll('.jump').length === 90`), 'unit jump bar has 90 units');
+      check(await js(`document.querySelectorAll('.tile').length === 630`), '630 level tiles on home');
+      check(await js(`document.querySelectorAll('.tile:disabled').length === 629`), 'only level 1 unlocked at start');
+      check(await js(`document.querySelectorAll('.jump').length === 100`), 'unit jump bar has 100 units');
       check(await js(`(() => { const w = __vamos.wordOfDay(); const el = document.querySelector('#wotd .wotd-es'); return !!el && el.textContent === w.es.split('/')[0] && !!document.querySelector('#wotd .speak'); })()`), 'word of the day card shows today\'s word with a listen button');
       check(await js(`__vamos.wordOfDay(new Date(2026, 0, 5)).es === __vamos.wordOfDay(new Date(2026, 0, 5)).es && new Set([1,2,3,4,5,6,7].map((d) => __vamos.wordOfDay(new Date(2026, 0, d)).es)).size >= 6`), 'word of the day is stable per date and changes day to day');
       await shot('0-home-top');
@@ -96,6 +96,8 @@ module.exports = function drive(win, app) {
       check(await js(`['first','perfect','review1','gym1'].every((b) => __vamos.state.badges[b])`), 'badges awarded (first, perfect, review, gym)');
       await js(`__vamos.renderStatsPage()`); await shot('12-stats');
       check(await js(`document.querySelectorAll('.cal .day').length >= 78 && !!document.querySelector('.cal .day.today:not(.lv0)') && __vamos.state.history[Object.keys(__vamos.state.history).pop()] > 0 && /practiced on 1 of/.test(document.getElementById('activitySum').textContent)`), 'activity calendar shows today as practiced');
+      check(await js(`(() => { const L = [...document.querySelectorAll('.badges li.locked')]; const G = [...document.querySelectorAll('.badges li.got')]; return L.length > 20 && G.length >= 1 && L.every((li) => { const b = li.querySelector('[role=progressbar]'); return b && +b.getAttribute('aria-valuenow') < +b.getAttribute('aria-valuemax') && /^[0-9,]+ . [0-9,]+$/.test(li.querySelector('.badge-prog .note').textContent); }) && G.every((li) => !li.querySelector('[role=progressbar]')); })()`), 'locked badges show progress, earned ones do not');
+      await js(`document.querySelector('.badges').scrollIntoView()`); await shot('12b-badges');
       check(await js(`document.querySelectorAll('.badges li').length === __vamos.BADGES.length`), 'stats page lists every badge');
       // Stories: unit 1 story is open (level 1 done), unit 3 story is locked.
       await js(`__vamos.renderStories()`);
