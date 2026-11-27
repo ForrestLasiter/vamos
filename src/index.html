@@ -80,7 +80,15 @@
 
       <section class="set-group danger" aria-labelledby="setDangerH">
         <h3 id="setDangerH">⚠️ Danger zone</h3>
-        <button type="button" class="btn danger-btn" id="resetBtn">Reset all progress</button>
+        <div class="reset-unit">
+          <label class="col" for="resetUnitSel">Reset one unit
+            <select id="resetUnitSel" aria-describedby="resetUnitInfo"></select>
+          </label>
+          <p class="note" id="resetUnitInfo" aria-live="polite"></p>
+          <div><button type="button" class="btn danger-btn" id="resetUnitBtn">Reset this unit</button></div>
+        </div>
+        <hr class="danger-split">
+        <div><button type="button" class="btn danger-btn" id="resetBtn">Reset all progress</button></div>
       </section>
 
       <div class="dialog-actions"><button class="btn primary" value="close">Done</button></div>

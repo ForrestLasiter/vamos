@@ -80,6 +80,9 @@
 - **10 more stories** (100), 651 more recordings (5,615 clips, 21.7 MB).
 - 🏅 10 new long-term badges (34 total), and locked badges show a progress bar (e.g. "34 / 100").
 
+## v0.14.1 — done (2026-11-27)
+- Settings → Danger zone: **Reset one unit** (pick a unit by number; clears its stars, word practice and story score; XP, streak and badges stay).
+
 ## Later ideas
 - Speaking practice (microphone).
 - In-app updater — deferred (2026-11-26) until the app is finished. The code repo is private, so updates will need a public releases-only repo or another host; decide then.

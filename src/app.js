@@ -1164,6 +1164,31 @@
     $('#voiceBox').hidden = !hasVoice();
     $('#noVoice').hidden = hasVoice();
   }
+  // ---------- Reset one unit (Danger zone) ----------
+  const unitProgress = (ui) => {
+    const lv = LEVELS.filter((l) => l.unit === ui);
+    const si = STORIES.findIndex((st) => st.unit === ui + 1);
+    const words = new Set(lv.flatMap((l) => l.items.map((it) => it.es)));
+    const learned = [...words].filter((w) => state.srs[w] || state.words[w]).length;
+    return { lv, si, words, done: lv.filter((l) => stars(l.id) > 0).length, learned, story: si >= 0 && !!(state.stories || {})[si] };
+  };
+  function resetUnitInfo() {
+    const ui = Number($('#resetUnitSel').value); const p = unitProgress(ui);
+    $('#resetUnitInfo').textContent = `Unit ${ui + 1}: ${p.done} of ${p.lv.length} levels done, ${p.learned} words practiced, story ${p.story ? 'read' : 'not read'}.`;
+  }
+  function fillResetUnit() {
+    const sel = $('#resetUnitSel'); const keep = sel.value;
+    sel.replaceChildren(...UNITS.map((u, ui) => h('option', { value: String(ui) }, `Unit ${ui + 1} — ${u.title}`)));
+    if (keep) sel.value = keep;
+    resetUnitInfo();
+  }
+  function resetUnit(ui) {
+    const p = unitProgress(ui);
+    for (const l of p.lv) delete state.levels[l.id];
+    for (const w of p.words) { delete state.srs[w]; delete state.words[w]; }
+    if (p.si >= 0 && state.stories) delete state.stories[p.si];
+    save();
+  }
   function openSettings() {
     const s = state.settings;
     $('#setSound').checked = s.sound; $('#setUnlock').checked = s.unlockAll;
@@ -1171,6 +1196,7 @@
     $('#rateVal').textContent = `${s.rate}×`;
     document.querySelectorAll('input[name="theme"]').forEach((r) => { r.checked = r.value === (s.theme || 'dark'); });
     fillVoiceSelect();
+    fillResetUnit();
     $('#settings').showModal();
   }
   function wireSettings() {
@@ -1182,6 +1208,12 @@
     $('#setVoice').addEventListener('change', (e) => { s().voice = e.target.value; save(); });
     $('#setRate').addEventListener('input', (e) => { s().rate = Number(e.target.value); $('#rateVal').textContent = `${s().rate}×`; save(); });
     $('#testVoice').addEventListener('click', () => speak('¿cómo estás?'));
+    $('#resetUnitSel').addEventListener('change', resetUnitInfo);
+    $('#resetUnitBtn').addEventListener('click', () => {
+      const ui = Number($('#resetUnitSel').value);
+      if (!confirm(`Reset Unit ${ui + 1} (${UNITS[ui].title})? Its stars, word practice and story score will be erased. Your XP, streak and badges stay. This cannot be undone.`)) return;
+      resetUnit(ui); resetUnitInfo(); announce(`Unit ${ui + 1} has been reset.`);
+    });
     $('#resetBtn').addEventListener('click', () => {
       if (!confirm('Erase ALL progress, XP and streak? This cannot be undone.')) return;
       const keep = state.settings;
@@ -1235,7 +1267,7 @@
 
   // Test hooks for the automated smoke test only.
   if (new URLSearchParams(location.search).get('smoke') === '1') {
-    window.__vamos = {
+    window.__vamos = { UNITS,
       AUDIO, canSay, applyTheme, wordOfDay, activityCalendar, renderWords, renderFlashcards, confettiForTest: () => confetti(), renderQuestionForTest: () => renderQuestion(), LEVELS, BADGES, STORIES, renderStories, openStory, startStoryQuiz, startReview, renderGym, startGym, renderStatsPage, dueItems, get state() { return state; }, get quiz() { return quiz; }, openLevel, startQuiz, renderHome,
       // Answer the current question correctly (or wrongly), then press Continue.
       answer(correct) {

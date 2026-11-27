@@ -194,6 +194,19 @@ module.exports = function drive(win, app) {
       await js(`document.getElementById('settingsBtn').click()`); await shot('24-light-settings');
       await js(`document.getElementById('settings').close(); __vamos.state.settings.theme = 'dark'; __vamos.applyTheme(); document.getElementById('settingsBtn').click()`); await shot('25-dark-settings');
       await js(`document.getElementById('settings').close()`);
+      // Danger zone: reset just one unit.
+      await js(`document.getElementById('settingsBtn').click(); document.getElementById('resetUnitBtn').scrollIntoView()`);
+      check(await js(`document.querySelectorAll('#resetUnitSel option').length === __vamos.UNITS.length && /^Unit 1: [1-9]/.test(document.getElementById('resetUnitInfo').textContent)`), 'reset-unit picker lists every unit and shows Unit 1 progress');
+      await shot('28-reset-unit');
+      check(await js(`(() => { const V = __vamos, xp = V.state.xp, s0 = Object.keys(V.state.srs).length;
+        const u1 = new Set(V.LEVELS.filter((l) => l.unit === 0).flatMap((l) => l.items.map((it) => it.es)));
+        const sel = document.getElementById('resetUnitSel'); sel.value = '1'; sel.dispatchEvent(new Event('change'));
+        const other = /^Unit 2:/.test(document.getElementById('resetUnitInfo').textContent);
+        sel.value = '0'; sel.dispatchEvent(new Event('change'));
+        const c = window.confirm; window.confirm = () => true; document.getElementById('resetUnitBtn').click(); window.confirm = c;
+        return other && !V.state.levels[V.LEVELS[0].id] && ![...u1].some((w) => V.state.srs[w] || V.state.words[w]) && V.state.xp === xp && Object.keys(V.state.srs).length < s0
+          && /^Unit 1: 0 of \\d+ levels done, 0 words/.test(document.getElementById('resetUnitInfo').textContent); })()`), 'resetting Unit 1 clears its stars and words but keeps XP');
+      await js(`document.getElementById('settings').close()`);
       check(errors.length === 0, 'no console errors' + (errors.length ? ': ' + [...new Set(errors)].join(' | ').slice(0, 600) : ''));
       console.log('Spanish voices:', await js(`speechSynthesis.getVoices().filter(v=>v.lang.startsWith('es')).map(v=>v.name).join(', ') || 'none'`));
       console.log('SMOKE PASS'); app.exit(0);
