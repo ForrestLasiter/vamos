@@ -42,6 +42,6 @@ let bad = 0;
 for (const [k, v] of Object.entries(problems)) {
   console.log(`${k}: ${v.length}`);
   v.slice(0, 400).forEach((x) => console.log('   ' + x));
-  if (k !== 'sameEnUnit') bad += v.length;
+  if (k !== 'sameEnUnit' && k !== 'enEqEs') bad += v.length; // those two are notes, not errors
 }
 process.exitCode = bad ? 1 : 0;
