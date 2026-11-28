@@ -83,6 +83,11 @@
 ## v0.14.1 — done (2026-11-27)
 - Settings → Danger zone: **Reset one unit** (pick a unit by number; clears its stars, word practice and story score; XP, streak and badges stay).
 
+## v0.15.0 — done (2026-11-27)
+- **Units 101–110** (+70 levels → 700): birds, legends & superstitions, preterite vs. imperfect, at the bank, breakfast & coffee, regions of Mexico, babies & toddlers, volunteering, commands with pronouns, prayer & worship.
+- **10 more stories** (110), 643 more recordings (6,258 clips, 24.6 MB).
+- ⏩ **Test out**: locked units have a Test out button; pass that unit's test (80%) and every level up to it opens. Progress is kept; Reset one unit also clears a test-out.
+
 ## Later ideas
 - Speaking practice (microphone).
 - In-app updater — deferred (2026-11-26) until the app is finished. The code repo is private, so updates will need a public releases-only repo or another host; decide then.

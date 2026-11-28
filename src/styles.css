@@ -394,6 +394,8 @@ input[type=range] { accent-color: var(--accent); }
 
 /* ---------- Collapsible units ---------- */
 .unit-toggle { align-self: center; margin-left: 6px; min-width: 64px; }
+.testout-btn { align-self: center; white-space: nowrap; }
+.testout-rules { margin: 4px 0 14px; padding-left: 22px; line-height: 1.7; }
 .unit.collapsed { padding-bottom: 18px; }
 .unit-body[hidden] { display: none; }
 

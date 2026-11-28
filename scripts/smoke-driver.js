@@ -16,9 +16,9 @@ module.exports = function drive(win, app) {
   win.webContents.once('did-finish-load', async () => {
     try {
       await wait(500);
-      check(await js(`document.querySelectorAll('.tile').length === 630`), '630 level tiles on home');
-      check(await js(`document.querySelectorAll('.tile:disabled').length === 629`), 'only level 1 unlocked at start');
-      check(await js(`document.querySelectorAll('.jump').length === 100`), 'unit jump bar has 100 units');
+      check(await js(`document.querySelectorAll('.tile').length === 700`), '700 level tiles on home');
+      check(await js(`document.querySelectorAll('.tile:disabled').length === 699`), 'only level 1 unlocked at start');
+      check(await js(`document.querySelectorAll('.jump').length === 110`), 'unit jump bar has 110 units');
       check(await js(`(() => { const w = __vamos.wordOfDay(); const el = document.querySelector('#wotd .wotd-es'); return !!el && el.textContent === w.es.split('/')[0] && !!document.querySelector('#wotd .speak'); })()`), 'word of the day card shows today\'s word with a listen button');
       check(await js(`__vamos.wordOfDay(new Date(2026, 0, 5)).es === __vamos.wordOfDay(new Date(2026, 0, 5)).es && new Set([1,2,3,4,5,6,7].map((d) => __vamos.wordOfDay(new Date(2026, 0, d)).es)).size >= 6`), 'word of the day is stable per date and changes day to day');
       await shot('0-home-top');
@@ -194,6 +194,18 @@ module.exports = function drive(win, app) {
       await js(`document.getElementById('settingsBtn').click()`); await shot('24-light-settings');
       await js(`document.getElementById('settings').close(); __vamos.state.settings.theme = 'dark'; __vamos.applyTheme(); document.getElementById('settingsBtn').click()`); await shot('25-dark-settings');
       await js(`document.getElementById('settings').close()`);
+      // Test out of Unit 5.
+      await js(`__vamos.renderHome()`);
+      check(await js(`!!document.getElementById('testout4') && !document.getElementById('testout0')`), 'locked units offer Test out, open ones do not');
+      await js(`document.getElementById('testout4').click()`); await shot('29-testout');
+      check(await js(`!!document.getElementById('testOutStart') && /Units 1–5/.test(document.querySelector('.testout-rules').textContent)`), 'test-out screen explains what passing opens');
+      await js(`document.getElementById('testOutStart').click()`);
+      for (let n = 0; n < 40 && await js(`document.querySelector('#qcard') !== null`); n++) { await js(`__vamos.answer(true)`); await js(`__vamos.next()`); }
+      check(await js(`(() => { const V = __vamos, L = V.LEVELS; const first = (u) => L.findIndex((l) => l.unit === u);
+        return !!document.getElementById('testOutMsg') && !document.querySelector('.result .banner') && V.state.testedOut[4] && V.isUnlocked(first(2) + 1) && V.isUnlocked(first(4) + 2) && V.isUnlocked(first(5)) && !V.isUnlocked(first(6)); })()`), 'passing a test-out opens Units 1-6 L1 and nothing past it');
+      await shot('30-testout-done');
+      await js(`__vamos.renderHome()`);
+      check(await js(`!document.getElementById('testout4') && !!document.getElementById('testout6')`), 'Test out buttons update after passing');
       // Danger zone: reset just one unit.
       await js(`document.getElementById('settingsBtn').click(); document.getElementById('resetUnitBtn').scrollIntoView()`);
       check(await js(`document.querySelectorAll('#resetUnitSel option').length === __vamos.UNITS.length && /^Unit 1: [1-9]/.test(document.getElementById('resetUnitInfo').textContent)`), 'reset-unit picker lists every unit and shows Unit 1 progress');

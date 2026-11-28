@@ -62,7 +62,7 @@
   const DEFAULT = {
     version: 2, xp: 0, levels: {}, words: {}, srs: {}, badges: {},
     stats: { questions: 0, correct: 0, bestStreak: 0, reviews: 0, gym: 0, perfectTyped: 0 },
-    streak: { count: 0, last: null }, daily: { date: null, xp: 0 }, history: {},
+    streak: { count: 0, last: null }, daily: { date: null, xp: 0 }, history: {}, testedOut: {},
     settings: { sound: true, rate: 0.9, voice: '', unlockAll: false, goal: 50, theme: 'dark' },
   };
   let state = structuredClone(DEFAULT);
@@ -72,7 +72,9 @@
   const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const yesterdayKey = () => { const d = new Date(); d.setDate(d.getDate() - 1); return dayKey(d); };
   const stars = (id) => (state.levels[id] && state.levels[id].stars) || 0;
-  const isUnlocked = (i) => state.settings.unlockAll || i === 0 || stars(LEVELS[i - 1].id) >= 1;
+  // Highest unit you tested out of (-1 = none). Everything up to and including it is open.
+  const testedOutTo = () => Math.max(-1, ...Object.keys(state.testedOut || {}).map(Number));
+  const isUnlocked = (i) => state.settings.unlockAll || i === 0 || stars(LEVELS[i - 1].id) >= 1 || LEVELS[i].unit <= testedOutTo();
   const todayXp = () => (state.daily.date === dayKey() ? state.daily.xp : 0);
   const addDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return dayKey(d); };
   const dueItems = () => Object.entries(state.srs).filter(([, r]) => r.due <= dayKey()).map(([k]) => ITEM_BY_ES.get(k)).filter(Boolean);
@@ -271,6 +273,7 @@
       const m = unitMeta(ui);
       const lv = LEVELS.map((l, i) => ({ l, i })).filter((x) => x.l.unit === ui);
       const doneN = lv.filter((x) => stars(x.l.id) > 0).length;
+      const anyOpenU = lv.some((x) => isUnlocked(x.i));
       // Open by default: the current unit, units in progress, and the one you just came back from.
       const def = (nl && nl.unit === ui) || (doneN > 0 && doneN < lv.length) || (backLevel && backLevel.unit === ui);
       const expanded = unitOpen.has(ui) ? unitOpen.get(ui) : !!def;
@@ -288,6 +291,7 @@
             h('b', {}, `${doneN} / ${lv.length}`), h('span', { class: 'note' }, ' done'),
             doneN === lv.length ? h('div', {}, h('span', { class: 'done-chip' }, '✓ Complete')) : null,
             h('div', { class: 'mini-bar', 'aria-hidden': 'true' }, h('span', { style: `width:${Math.round((doneN / lv.length) * 100)}%` }))),
+          !anyOpenU ? h('button', { type: 'button', class: 'btn ghost small testout-btn', id: `testout${ui}`, 'aria-label': `Test out of unit ${ui + 1}`, onclick: () => openTestOut(ui) }, '⏩ Test out') : null,
           toggle),
         body);
       body.append(h('p', { class: 'desc' }, u.desc), h('div', { class: 'tiles' }, lv.map(({ l, i }) => {
@@ -355,6 +359,38 @@
           h('button', { type: 'button', class: 'btn primary big', id: 'startBtn', onclick: () => startQuiz(l) }, 'Start'))))));
     main.focus();
     $('#startBtn').focus();
+  }
+
+  // ---------- Test out of a unit ----------
+  function openTestOut(ui) {
+    const test = LEVELS.find((l) => l.unit === ui && l.kind === 'test');
+    const um = unitMeta(ui);
+    setScreen(null, () => openTestOut(ui));
+    lastFocusId = `testout${ui}`;
+    main.replaceChildren(h('div', { class: 'wrap' }, h('div', { class: 'card rise', style: `--u:${um.color}` },
+      h('div', { class: 'preview-head' },
+        h('span', { class: 'unit-ico', 'aria-hidden': 'true' }, '⏩'),
+        h('div', {},
+          h('div', { class: 'kind' }, `Unit ${ui + 1} · Test out`),
+          h('h1', { style: 'margin:0' }, UNITS[ui].title))),
+      h('p', {}, 'Already know some Spanish? Skip ahead by passing this unit\'s test.'),
+      h('ul', { class: 'testout-rules' },
+        h('li', {}, `15 questions from all of Unit ${ui + 1}.`),
+        h('li', {}, 'Get 80% or more to pass.'),
+        h('li', {}, ui ? `Pass and every level in Units 1–${ui + 1} opens up.` : 'Pass and every level in Unit 1 opens up.'),
+        h('li', {}, 'You keep all the progress you already have. Skipped levels are still there to play any time.')),
+      h('div', { class: 'controls' },
+        h('button', { type: 'button', class: 'btn ghost', onclick: renderHome }, '← Back'),
+        h('button', { type: 'button', class: 'btn primary big', id: 'testOutStart', onclick: () => startTestOut(ui) }, 'Start the test')))));
+    main.focus();
+    $('#testOutStart').focus();
+    return test;
+  }
+  function startTestOut(ui) {
+    const test = LEVELS.find((l) => l.unit === ui && l.kind === 'test');
+    startQuiz(test);
+    quiz.testOut = ui;
+    quiz.again = () => startTestOut(ui);
   }
 
   // ---------- Flashcards ----------
@@ -759,6 +795,8 @@
       state.streak.last = today;
     }
     state.stats.bestStreak = Math.max(state.stats.bestStreak, state.streak.count);
+    const testOutPassed = quiz.testOut != null && s > 0;
+    if (testOutPassed) { state.testedOut = state.testedOut || {}; state.testedOut[quiz.testOut] = today; }
     const newBadges = awardBadges();
     save();
     renderStats();
@@ -770,7 +808,7 @@
       : s === 3 ? '¡Perfecto! Three stars!' : s >= 1 ? '¡Bien hecho! Level passed.'
         : L.kind === 'test' ? 'Not passed yet — you need 80%.' : 'Not passed yet — you need 60%.';
     const xpEl = h('b', {}, `+${xp}`);
-    const unitDone = !!L && L.kind === 'test' && prev === 0 && s > 0;
+    const unitDone = !!L && L.kind === 'test' && prev === 0 && s > 0 && !testOutPassed;
     const card = h('div', { class: 'card result rise' },
       h('h1', {}, headline),
       quiz.practice ? null : h('div', { class: 'result-stars', role: 'img', 'aria-label': `${s} of 3 stars` }, [0, 1, 2].map((k) => h('span', { class: k < s ? 'on' : '' }, k < s ? '★' : '☆'))),
@@ -781,6 +819,7 @@
       unitDone ? h('div', { class: 'banner', style: `--u:${unitMeta(L.unit).color}` },
         h('span', { class: 'unit-ico', 'aria-hidden': 'true' }, unitMeta(L.unit).icon),
         h('div', {}, `Unit ${L.unit + 1} complete! 🎉`, L.unit + 1 < UNITS.length ? h('div', { class: 'note' }, `Next up: Unit ${L.unit + 2} — ${UNITS[L.unit + 1].title}`) : h('div', { class: 'note' }, 'That was the final unit. ¡Increíble!'))) : null,
+      testOutPassed ? h('p', { class: 'unlock', id: 'testOutMsg' }, '⏩ You tested out! ', h('b', {}, L.unit ? `Units 1–${L.unit + 1} are now open.` : 'Unit 1 is now open.')) : null,
       !quiz.practice && prev === 0 && s > 0 && nextIdx > 0 ? h('p', { class: 'unlock' }, '🔓 New level unlocked: ', h('b', {}, LEVELS[nextIdx].title)) : null,
       newBadges.length ? h('div', { class: 'tip' }, h('strong', {}, '🏅 New badge' + (newBadges.length > 1 ? 's' : '') + ': '), newBadges.map((b) => `${b.icon} ${b.name}`).join(', ')) : null,
       quiz.missed.length ? h('div', { class: 'missed-box' }, h('h2', {}, 'Words to review'),
@@ -1189,6 +1228,7 @@
     for (const l of p.lv) delete state.levels[l.id];
     for (const w of p.words) { delete state.srs[w]; delete state.words[w]; }
     if (p.si >= 0 && state.stories) delete state.stories[p.si];
+    if (state.testedOut) delete state.testedOut[ui];
     save();
   }
   function openSettings() {
@@ -1269,7 +1309,7 @@
 
   // Test hooks for the automated smoke test only.
   if (new URLSearchParams(location.search).get('smoke') === '1') {
-    window.__vamos = { UNITS,
+    window.__vamos = { UNITS, openTestOut, startTestOut, isUnlocked,
       AUDIO, canSay, applyTheme, wordOfDay, activityCalendar, renderWords, renderFlashcards, confettiForTest: () => confetti(), renderQuestionForTest: () => renderQuestion(), LEVELS, BADGES, STORIES, renderStories, openStory, startStoryQuiz, startReview, renderGym, startGym, renderStatsPage, dueItems, get state() { return state; }, get quiz() { return quiz; }, openLevel, startQuiz, renderHome,
       // Answer the current question correctly (or wrongly), then press Continue.
       answer(correct) {
