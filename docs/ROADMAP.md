@@ -93,6 +93,11 @@
 - **10 more stories** (120), 619 more recordings (6,877 clips, 27.6 MB).
 - 🔊 **Read it to me** now lights up each story line as it is read, the button turns into Stop, and leaving the story stops the reading.
 
+## v0.16.1 — done (2026-11-27)
+- Full check of the app: new `npm run audit` plays every level (770) and story (120) with right, wrong and accent-less answers, plus practice, review, Verb Gym, words, stats, settings, themes and test-out. All clean (5 runs).
+- Fix: clips now share one audio player. Making a new player per clip hit Chromium's player limit in a long session, after which sound stopped. A clip that fails to load no longer stalls "Read it to me".
+- Test windows are always muted.
+
 ## Later ideas
 - Speaking practice (microphone).
 - In-app updater — deferred (2026-11-26) until the app is finished. The code repo is private, so updates will need a public releases-only repo or another host; decide then.

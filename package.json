@@ -1,7 +1,7 @@
 {
   "name": "vamos",
   "productName": "Vamos",
-  "version": "0.16.0",
+  "version": "0.16.1",
   "description": "Learn Spanish one level at a time - a desktop app with 420 levels.",
   "main": "main.js",
   "license": "MIT",
@@ -10,6 +10,7 @@
     "start": "electron .",
     "validate": "node scripts/validate.js && node scripts/check-verbs.js && node scripts/contrast.js",
     "smoke": "node scripts/smoke.js",
+    "audit": "node scripts/audit-content.js && node scripts/audit.js",
     "dist": "electron-builder --win nsis"
   },
   "build": {

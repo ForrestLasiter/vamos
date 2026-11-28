@@ -51,7 +51,9 @@ function createWindow() {
     },
   });
   win.loadFile(path.join(__dirname, 'src', 'index.html'), SMOKE ? { query: { smoke: '1' } } : undefined);
-  if (SMOKE) require('./scripts/smoke-driver')(win, app);
+  // Test windows never make sound (they run while he's using his PC).
+  if (SMOKE) win.webContents.setAudioMuted(true);
+  if (SMOKE) require(process.env.VAMOS_AUDIT === '1' ? './scripts/audit-driver' : './scripts/smoke-driver')(win, app);
   else {
     win.once('ready-to-show', () => { if (saved && saved.maximized) win.maximize(); win.show(); });
     win.on('close', () => {

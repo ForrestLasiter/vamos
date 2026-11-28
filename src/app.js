@@ -125,6 +125,9 @@
   // A Windows Spanish voice can be picked in Settings, and is the fallback for text with no recording.
   const AUDIO = window.VAMOS_AUDIO || {};
   let voices = [];
+  // One shared audio element for every clip. Making a new Audio() per clip eventually hits Chromium's
+  // player limit in a long session and sound stops.
+  const clip = new Audio(); clip.preservesPitch = true;
   let player = null;
   let seqToken = 0;
   let seqDone = null; // cleanup for a running read-aloud sequence (runs when it ends or is stopped)
@@ -139,21 +142,25 @@
   function stopSpeech() {
     seqToken++;
     endSeq();
-    if (player) { player.onended = null; player.pause(); player = null; }
+    if (player) { player.onended = null; player.onerror = null; player.pause(); player = null; }
     if ('speechSynthesis' in window) speechSynthesis.cancel();
+  }
+  function playClip(t, onend, rate) {
+    player = clip;
+    clip.onended = onend || null; clip.onerror = onend || null; // a missing clip must not stall a read-aloud
+    clip.src = `audio/${AUDIO[t]}.ogg`;
+    clip.defaultPlaybackRate = rate; clip.playbackRate = rate;
+    clip.play().catch(() => {});
   }
   function playOne(text, onend) {
     const t = show(text);
     const sys = systemVoice();
     if (AUDIO[t] && !sys) {
-      player = new Audio(`audio/${AUDIO[t]}.ogg`);
-      player.playbackRate = state.settings.rate; player.preservesPitch = true;
-      player.onended = onend || null;
-      player.play().catch(() => {});
+      playClip(t, onend, state.settings.rate);
       return;
     }
     const v = sys || voices[0];
-    if (!v) { if (AUDIO[t]) { player = new Audio(`audio/${AUDIO[t]}.ogg`); player.onended = onend || null; player.play().catch(() => {}); } return; }
+    if (!v) { if (AUDIO[t]) playClip(t, onend, 1); return; }
     const u = new SpeechSynthesisUtterance(t);
     u.voice = v; u.lang = v.lang; u.rate = state.settings.rate;
     if (onend) u.onend = onend;

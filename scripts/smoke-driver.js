@@ -13,6 +13,7 @@ module.exports = function drive(win, app) {
   const fail = (m) => { console.log('SMOKE FAIL: ' + m); app.exit(1); };
   const check = (cond, m) => { if (!cond) throw new Error(m); console.log('  ok  ' + m); };
 
+  if (!win.webContents.isAudioMuted()) { console.log('TEST WINDOW NOT MUTED - refusing to run'); app.exit(3); return; }
   win.webContents.once('did-finish-load', async () => {
     try {
       await wait(500);
