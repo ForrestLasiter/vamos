@@ -260,6 +260,7 @@ button.chip:hover { background: var(--panel3); }
 .story-tools { display: flex; gap: 8px; margin: 10px 0 6px; flex-wrap: wrap; }
 .story { list-style: none; padding: 0; margin: 14px 0; display: flex; flex-direction: column; gap: 10px; }
 .story li { background: var(--panel2); border: 1px solid var(--hair); border-radius: 14px; padding: 12px 14px; }
+.story li.reading { border-color: var(--accent); background: linear-gradient(180deg, rgba(251, 191, 36, 0.14), var(--panel2)); box-shadow: inset 4px 0 0 var(--accent); }
 .story-line { display: flex; gap: 12px; align-items: center; }
 .story-line .speak { width: 38px; height: 38px; font-size: 15px; }
 .story-es { margin: 0; flex: 1; font-size: 20px; }

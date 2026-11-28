@@ -88,6 +88,11 @@
 - **10 more stories** (110), 643 more recordings (6,258 clips, 24.6 MB).
 - ⏩ **Test out**: locked units have a Test out button; pass that unit's test (80%) and every level up to it opens. Progress is kept; Reset one unit also clears a test-out.
 
+## v0.16.0 — done (2026-11-27)
+- **Units 111–120** (+70 levels → 770): weather & forecasts, camping, doubt & possibility (subjunctive), guessing & probability (future/conditional of probability), mail & shipping, bills & utilities, Mexican cooking, growing older, "how long?" (hace/llevar/desde/tardar), parables of Jesus.
+- **10 more stories** (120), 619 more recordings (6,877 clips, 27.6 MB).
+- 🔊 **Read it to me** now lights up each story line as it is read, the button turns into Stop, and leaving the story stops the reading.
+
 ## Later ideas
 - Speaking practice (microphone).
 - In-app updater — deferred (2026-11-26) until the app is finished. The code repo is private, so updates will need a public releases-only repo or another host; decide then.

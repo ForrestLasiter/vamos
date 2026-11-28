@@ -16,9 +16,9 @@ module.exports = function drive(win, app) {
   win.webContents.once('did-finish-load', async () => {
     try {
       await wait(500);
-      check(await js(`document.querySelectorAll('.tile').length === 700`), '700 level tiles on home');
-      check(await js(`document.querySelectorAll('.tile:disabled').length === 699`), 'only level 1 unlocked at start');
-      check(await js(`document.querySelectorAll('.jump').length === 110`), 'unit jump bar has 110 units');
+      check(await js(`document.querySelectorAll('.tile').length === 770`), '770 level tiles on home');
+      check(await js(`document.querySelectorAll('.tile:disabled').length === 769`), 'only level 1 unlocked at start');
+      check(await js(`document.querySelectorAll('.jump').length === 120`), 'unit jump bar has 120 units');
       check(await js(`(() => { const w = __vamos.wordOfDay(); const el = document.querySelector('#wotd .wotd-es'); return !!el && el.textContent === w.es.split('/')[0] && !!document.querySelector('#wotd .speak'); })()`), 'word of the day card shows today\'s word with a listen button');
       check(await js(`__vamos.wordOfDay(new Date(2026, 0, 5)).es === __vamos.wordOfDay(new Date(2026, 0, 5)).es && new Set([1,2,3,4,5,6,7].map((d) => __vamos.wordOfDay(new Date(2026, 0, d)).es)).size >= 6`), 'word of the day is stable per date and changes day to day');
       await shot('0-home-top');
@@ -121,6 +121,16 @@ module.exports = function drive(win, app) {
       await js(`__vamos.openStory(0)`);
       check(await js(`[...document.querySelectorAll('button')].some((b) => b.textContent.includes('Read it to me'))`), 'story has Read it to me');
       check(await js(`document.querySelectorAll('.story .speak').length === __vamos.STORIES[0].lines.length`), 'every story line has a speaker button');
+      // Read it to me: the line being read lights up and the button turns into Stop.
+      await js(`document.getElementById('readAllBtn').click()`);
+      check(await js(`(() => { const li = document.querySelectorAll('.story li'); return li[0].classList.contains('reading') && li[0].getAttribute('aria-current') === 'true' && !li[1].classList.contains('reading'); })()`), 'read-aloud highlights the line being read');
+      check(await js(`/Stop reading/.test(document.getElementById('readAllBtn').textContent)`), 'read-aloud button becomes Stop');
+      await shot('31-story-reading');
+      await js(`document.getElementById('readAllBtn').click()`);
+      check(await js(`!document.querySelector('.story li.reading, .story li[aria-current]') && /Read it to me/.test(document.getElementById('readAllBtn').textContent)`), 'Stop clears the highlight');
+      await js(`document.getElementById('readAllBtn').click()`);
+      await js(`document.querySelector('.story li:nth-child(3) .speak').click()`);
+      check(await js(`!document.querySelector('.story li.reading') && /Read it to me/.test(document.getElementById('readAllBtn').textContent)`), 'playing one line stops the read-aloud');
       let listenSeen = false;
       for (let tries = 0; tries < 6 && !listenSeen; tries++) {
         await js(`__vamos.startQuiz(__vamos.LEVELS[0])`);

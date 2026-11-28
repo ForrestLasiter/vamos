@@ -1,7 +1,7 @@
 {
   "name": "vamos",
   "productName": "Vamos",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "Learn Spanish one level at a time - a desktop app with 420 levels.",
   "main": "main.js",
   "license": "MIT",

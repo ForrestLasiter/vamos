@@ -53,6 +53,7 @@
   // Which top-bar section is showing (aria-current), and how to redraw it after Settings closes.
   let redraw = null;
   function setScreen(navId, fn) {
+    if (seqDone) stopSpeech();
     redraw = fn;
     document.querySelectorAll('.actions .btn').forEach((b) => { if (b.id === navId) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   }
@@ -126,6 +127,8 @@
   let voices = [];
   let player = null;
   let seqToken = 0;
+  let seqDone = null; // cleanup for a running read-aloud sequence (runs when it ends or is stopped)
+  const endSeq = () => { const f = seqDone; seqDone = null; if (f) f(); };
   function loadVoices() {
     voices = speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith('es'));
     fillVoiceSelect();
@@ -135,6 +138,7 @@
   const hasVoice = () => Object.keys(AUDIO).length > 0 || voices.length > 0;
   function stopSpeech() {
     seqToken++;
+    endSeq();
     if (player) { player.onended = null; player.pause(); player = null; }
     if ('speechSynthesis' in window) speechSynthesis.cancel();
   }
@@ -156,10 +160,17 @@
     speechSynthesis.speak(u);
   }
   function speak(text) { stopSpeech(); playOne(text); }
-  function speakSeq(texts) {
+  // Play texts one after another. onStep(i) runs as line i starts; onDone runs when it finishes or is stopped.
+  function speakSeq(texts, onStep, onDone) {
     stopSpeech();
     const tok = seqToken; let i = 0;
-    const next = () => { if (tok !== seqToken || i >= texts.length) return; playOne(texts[i++], () => setTimeout(next, 350)); };
+    seqDone = onDone || null;
+    const next = () => {
+      if (tok !== seqToken) return;
+      if (i >= texts.length) { endSeq(); return; }
+      if (onStep) onStep(i);
+      playOne(texts[i++], () => setTimeout(next, 350));
+    };
     next();
   }
   const speakBtn = (text, cls = '') => canSay(text)
@@ -1010,7 +1021,19 @@
       lines.querySelectorAll('.story-en').forEach((p) => { p.hidden = !on; });
       lines.querySelectorAll('[aria-controls]').forEach((b) => b.setAttribute('aria-expanded', String(on)));
     } }, 'Show all English');
-    const readAll = st.lines.every((l) => canSay(l[0])) ? h('button', { type: 'button', class: 'btn ghost', onclick: () => speakSeq(st.lines.map((l) => l[0])) }, '🔊 Read it to me') : null;
+    // Read it to me: each line lights up while it is read; the button becomes Stop.
+    const lis = [...lines.children];
+    const mark = (n) => lis.forEach((li, k) => {
+      li.classList.toggle('reading', k === n);
+      if (k === n) { li.setAttribute('aria-current', 'true'); li.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' }); } else li.removeAttribute('aria-current');
+    });
+    let reading = false;
+    const readAll = st.lines.every((l) => canSay(l[0])) ? h('button', { type: 'button', class: 'btn ghost', id: 'readAllBtn', onclick: (e) => {
+      const btn = e.currentTarget;
+      if (reading) { stopSpeech(); return; }
+      reading = true; btn.textContent = '⏹ Stop reading';
+      speakSeq(st.lines.map((l) => l[0]), mark, () => { reading = false; btn.textContent = '🔊 Read it to me'; mark(-1); });
+    } }, '🔊 Read it to me') : null;
     main.replaceChildren(h('div', { class: 'wrap' }, h('div', { class: 'card' },
       h('div', { class: 'kind' }, `Story ${i + 1} · Unit ${st.unit}`),
       h('h1', {}, h('span', { lang: 'es' }, st.es)),
@@ -1311,7 +1334,7 @@
 
   // Test hooks for the automated smoke test only.
   if (new URLSearchParams(location.search).get('smoke') === '1') {
-    window.__vamos = { UNITS, openTestOut, startTestOut, isUnlocked,
+    window.__vamos = { UNITS, speakSeq, stopSpeech, openTestOut, startTestOut, isUnlocked,
       AUDIO, canSay, applyTheme, wordOfDay, activityCalendar, renderWords, renderFlashcards, confettiForTest: () => confetti(), renderQuestionForTest: () => renderQuestion(), LEVELS, BADGES, STORIES, renderStories, openStory, startStoryQuiz, startReview, renderGym, startGym, renderStatsPage, dueItems, get state() { return state; }, get quiz() { return quiz; }, openLevel, startQuiz, renderHome,
       // Answer the current question correctly (or wrongly), then press Continue.
       answer(correct) {
