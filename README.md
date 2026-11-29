@@ -1,6 +1,8 @@
 # Vamos — learn Spanish
 
-A desktop app (Electron) for learning Spanish, level by level.
+An app for learning Spanish, level by level.
+
+**[▶ Use it in your browser](https://forrestlasiter.github.io/vamos/)** · **[⬇ Download for Windows](https://github.com/ForrestLasiter/vamos/releases/latest)**
 
 | Home | Lesson |
 |---|---|
@@ -18,12 +20,14 @@ A desktop app (Electron) for learning Spanish, level by level.
 - **Stories** — 120 short reading stories, one per unit, with line-by-line English on demand and 3 comprehension questions each. "Read it to me" plays the whole story and lights up each line as it is read.
 - **Verb Gym** — conjugation drills for 42 verbs in 5 tenses (accents count).
 - **Weak words** practice, XP, daily goal, day streak, **34 badges** (locked ones show how close you are) and a **Stats** page with a 12-week activity calendar.
-- Progress is saved on this PC only (`%APPDATA%\vamos\progress.json`). No accounts, no internet.
+- No accounts. The Windows app saves progress on that PC (`%APPDATA%\vamos\progress.json`) and works with no internet. The web version (phones too) saves progress in that browser on that device.
 - **Dark, light, or match-Windows theme** (Settings → Look).
 - Keyboard friendly: 1–4 picks an answer, Enter checks/continues.
 
 ## Run it
-Double-click **`Start Vamos.cmd`**, or run `npm start`.
+- **Web:** open https://forrestlasiter.github.io/vamos/ — updated automatically from `src/` on every push to `main`.
+- **Windows:** install `Vamos-Setup-<version>.exe` from [Releases](https://github.com/ForrestLasiter/vamos/releases/latest).
+- **From source:** double-click **`Start Vamos.cmd`**, or run `npm start`.
 
 ## Hear the Spanish
 Every word, phrase and story line has a built-in recording (a Mexican-Spanish voice), so listening questions and the 🔊 buttons work out of the box — no setup. If you install a Windows Spanish voice (Settings → Time & language → Speech → Add voices), you can switch to it in Vamos → Settings.

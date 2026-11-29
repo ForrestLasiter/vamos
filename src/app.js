@@ -1232,7 +1232,7 @@
   // ---------- Settings ----------
   function fillVoiceSelect() {
     const sel = $('#setVoice');
-    sel.replaceChildren(h('option', { value: '' }, 'Built-in recorded voice (Mexican Spanish)'), ...voices.map((v) => h('option', { value: v.name }, `Windows: ${v.name} (${v.lang})`)));
+    sel.replaceChildren(h('option', { value: '' }, 'Built-in recorded voice (Mexican Spanish)'), ...voices.map((v) => h('option', { value: v.name }, `${/Windows/.test(navigator.userAgent) ? 'Windows: ' : ''}${v.name} (${v.lang})`)));
     sel.value = systemVoice() ? state.settings.voice : '';
     $('#voiceBox').hidden = !hasVoice();
     $('#noVoice').hidden = hasVoice();
