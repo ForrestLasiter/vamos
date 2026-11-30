@@ -17,7 +17,7 @@ An app for learning Spanish, level by level.
 - **Palabra del día** — a word of the day on the home screen, with its recording.
 - **Words** — search every word and phrase (Spanish or English, accents optional) and see what you've learned or mastered.
 - **Daily Review** — spaced repetition: every word you get right comes back after 1, 3, 7, 14, 30… days so it sticks.
-- **Rules of Thumb** — 38 short rules for words and grammar (gender, plurals, accents, ser vs. estar, por vs. para, gustar, the subjunctive…), each with recorded examples and the usual exception to watch out for. Searchable, filter by Words or Grammar.
+- **Rules of Thumb** — 65 short rules for words and grammar (gender, plurals, accents, ser vs. estar, por vs. para, gustar, the subjunctive…), each with recorded examples and the usual exception to watch out for. Searchable, filter by Words or Grammar.
 - **Stories** — 153 short reading stories, one per unit, with line-by-line English on demand and 3 comprehension questions each. "Read it to me" plays the whole story and lights up each line as it is read.
 - **Verb Gym** — conjugation drills for 42 verbs in 5 tenses (accents count).
 - **Weak words** practice, XP, daily goal, day streak, **34 badges** (locked ones show how close you are) and a **Stats** page with a 12-week activity calendar.

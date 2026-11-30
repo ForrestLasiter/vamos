@@ -1128,7 +1128,7 @@
     const status = h('p', { class: 'note', role: 'status' });
     const draw = () => {
       const q = stripAccents(rulesQuery.trim().toLowerCase());
-      const hits = RULES.map((r, i) => [r, i]).filter(([r]) => (rulesFilter === 'all' || r.group === rulesFilter)
+      const hits = RULES.map((r, i) => [r, i]).sort((a, b) => (a[0].group === 'grammar') - (b[0].group === 'grammar')).filter(([r]) => (rulesFilter === 'all' || r.group === rulesFilter)
         && (!q || stripAccents([r.title, r.rule, r.watch || '', ...r.examples.flat()].join(' ').toLowerCase()).includes(q)));
       list.replaceChildren(...hits.map(([r, i]) => h('details', { class: 'card rule', id: `rule-${i}`, open: q ? true : null },
         h('summary', {}, h('span', { class: 'rule-tag' }, RULE_GROUPS[r.group]), h('span', { class: 'sr-only' }, ': '), h('span', { class: 'rule-title' }, r.title)),
