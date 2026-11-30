@@ -27,9 +27,9 @@ units.forEach((u, ui) => {
   levels++; // unit test
 });
 // The same Spanish must not appear in two levels (word stats and review are keyed by it).
-const seenAt = new Map();
+const seenAt = new Map(); // compared without capitals or punctuation, so "Later" and "later!" count as a repeat
 units.forEach((u, ui) => u.levels.forEach((l, li) => l.items.forEach(([sp]) => {
-  const k = sp.split('/')[0]; const here = `U${ui + 1}L${li + 1}`;
+  const k = sp.split('/')[0].toLowerCase().replace(/[¿?¡!.,;:"…]/g, '').replace(/\s+/g, ' ').trim(); const here = `U${ui + 1}L${li + 1}`;
   if (seenAt.has(k)) bad(`"${k}" is in both ${seenAt.get(k)} and ${here}`); else seenAt.set(k, here);
 })));
 // Every unit needs its own icon/color in UNIT_META (src/app.js).
@@ -58,11 +58,25 @@ stories.forEach((st, i) => {
 if (new Set(stories.map((s) => s.unit)).size !== units.length) { sp++; console.log('  ✗ not exactly one story per unit'); }
 console.log(`${stories.length} stories`); if (sp) process.exit(1); else console.log('stories OK');
 
+// Rules of thumb
+for (const f of FILES.rules) vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8'), ctx);
+const rules = ctx.window.VAMOS_RULES || []; let rp = 0;
+rules.forEach((r, i) => {
+  const fail = (m) => { rp++; console.log(`  ✗ rule ${i + 1} "${r.title}": ${m}`); };
+  if (!['words', 'grammar'].includes(r.group)) fail('group must be words or grammar');
+  if (!r.title || !r.rule) fail('needs a title and a rule');
+  if (!Array.isArray(r.examples) || r.examples.length < 2) fail('needs 2+ examples');
+  (r.examples || []).forEach((e) => { if (!Array.isArray(e) || e.length !== 2 || !e[0] || !e[1]) fail('malformed example ' + JSON.stringify(e)); });
+});
+if (new Set(rules.map((r) => r.title)).size !== rules.length) { rp++; console.log('  ✗ two rules have the same title'); }
+console.log(`${rules.length} rules of thumb`); if (rp) process.exit(1); else console.log('rules OK');
+
 // Recorded audio coverage
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'audio', 'index.js'), 'utf8'), ctx);
 const audio = ctx.window.VAMOS_AUDIO; const need = new Set();
 for (const u of units) for (const l of u.levels) for (const [s] of l.items) need.add(s.split('/')[0]);
 for (const st of stories) { need.add(st.es); for (const [s] of st.lines) need.add(s); }
+for (const r of rules) for (const [s] of r.examples) need.add(s);
 const missing = [...need].filter((t) => !audio[t] || !fs.existsSync(path.join(__dirname, '..', 'src', 'audio', audio[t] + '.ogg')));
 console.log(`${need.size - missing.length} / ${need.size} texts have recorded audio`);
 if (missing.length) { console.log('  ✗ missing audio (run: node scripts/make-audio.js):', missing.slice(0, 10).join(' | ')); process.exit(1); } else console.log('audio OK');

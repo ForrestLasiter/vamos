@@ -20,10 +20,11 @@ const TMP = path.join(TOOLS, 'tmp');
 
 const ctx = { window: {} };
 const FILES = require('./content-files');
-for (const f of [...FILES.levels, ...FILES.stories]) vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'src', f), 'utf8'), ctx);
+for (const f of [...FILES.levels, ...FILES.stories, ...FILES.rules]) vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'src', f), 'utf8'), ctx);
 const texts = new Set();
 for (const u of ctx.window.VAMOS_UNITS) for (const l of u.levels) for (const [es] of l.items) texts.add(es.split('/')[0]);
 for (const st of ctx.window.VAMOS_STORIES) { texts.add(st.es); for (const [es] of st.lines) texts.add(es); }
+for (const r of ctx.window.VAMOS_RULES || []) for (const [es] of r.examples) texts.add(es);
 
 const id = (t) => crypto.createHash('sha1').update(t).digest('hex').slice(0, 12);
 fs.mkdirSync(OUT, { recursive: true }); fs.mkdirSync(TMP, { recursive: true });

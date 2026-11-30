@@ -7,4 +7,5 @@ const all = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m
 module.exports = {
   levels: all.filter((f) => /^levels\d*\.js$/.test(f)),
   stories: all.filter((f) => /^stories\d*\.js$/.test(f)),
+  rules: all.filter((f) => f === 'rules.js'),
 };

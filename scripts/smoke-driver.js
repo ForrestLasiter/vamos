@@ -17,9 +17,9 @@ module.exports = function drive(win, app) {
   win.webContents.once('did-finish-load', async () => {
     try {
       await wait(500);
-      check(await js(`document.querySelectorAll('.tile').length === 770`), '770 level tiles on home');
-      check(await js(`document.querySelectorAll('.tile:disabled').length === 769`), 'only level 1 unlocked at start');
-      check(await js(`document.querySelectorAll('.jump').length === 120`), 'unit jump bar has 120 units');
+      check(await js(`document.querySelectorAll('.tile').length === 1000`), '1000 level tiles on home');
+      check(await js(`document.querySelectorAll('.tile:disabled').length === 999`), 'only level 1 unlocked at start');
+      check(await js(`document.querySelectorAll('.jump').length === 153`), 'unit jump bar has 153 units');
       check(await js(`(() => { const w = __vamos.wordOfDay(); const el = document.querySelector('#wotd .wotd-es'); return !!el && el.textContent === w.es.split('/')[0] && !!document.querySelector('#wotd .speak'); })()`), 'word of the day card shows today\'s word with a listen button');
       check(await js(`__vamos.wordOfDay(new Date(2026, 0, 5)).es === __vamos.wordOfDay(new Date(2026, 0, 5)).es && new Set([1,2,3,4,5,6,7].map((d) => __vamos.wordOfDay(new Date(2026, 0, d)).es)).size >= 6`), 'word of the day is stable per date and changes day to day');
       await shot('0-home-top');
@@ -192,6 +192,18 @@ module.exports = function drive(win, app) {
       await js(`document.querySelector('input[name=dictFilter][value=learned]').click()`); await wait(100);
       check(await js(`[...document.querySelectorAll('.dict-list .st')].every((x) => !x.classList.contains('st-new')) && document.querySelectorAll('.dict-list .st').length > 0`), 'Learned filter shows only learned words');
       await shot('26-words');
+      // Rules of thumb page.
+      await js(`__vamos.renderRules()`);
+      check(await js(`document.getElementById('rulesBtn').getAttribute('aria-current') === 'page' && document.querySelectorAll('.rule').length === __vamos.RULES.length && __vamos.RULES.length >= 30`), 'Rules page lists every rule');
+      check(await js(`document.querySelectorAll('.rule[open]').length === 0`), 'rules start closed');
+      await js(`document.querySelector('input[name=rulesFilter][value=grammar]').click()`); await wait(100);
+      check(await js(`[...document.querySelectorAll('.rule-tag')].every((t) => t.textContent === 'Grammar')`), 'Grammar filter shows only grammar rules');
+      await js(`document.querySelector('input[name=rulesFilter][value=all]').click()`);
+      await js(`(() => { const i = document.getElementById('rulesSearch'); i.value = "gustar"; i.dispatchEvent(new Event('input')); })()`); await wait(250);
+      check(await js(`document.querySelectorAll('.rule').length >= 1 && [...document.querySelectorAll('.rule')].every((d) => d.open) && document.body.textContent.includes("me gustan los tacos")`), 'rule search finds and opens matches');
+      check(await js(`[...document.querySelectorAll('.rule-ex li')].every((li) => li.querySelector('.speak'))`), 'every rule example has a speaker button');
+      await shot('31-rules');
+      await js(`(() => { const i = document.getElementById('rulesSearch'); i.value = ''; i.dispatchEvent(new Event('input')); })()`); await wait(200);
       // Current-screen highlight in the top bar.
       await js(`__vamos.renderStories()`);
       check(await js(`document.getElementById('storiesBtn').getAttribute('aria-current') === 'page' && !document.getElementById('gymBtn').hasAttribute('aria-current')`), 'top bar marks the current screen');

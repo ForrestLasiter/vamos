@@ -39,7 +39,14 @@
     ['🦜', '#34d399'], ['👻', '#c084fc'], ['🔀', '#38bdf8'], ['🏦', '#94a3b8'], ['☕', '#fb923c'],
     ['🌵', '#a3e635'], ['🧸', '#f472b6'], ['🤝', '#2dd4bf'], ['👆', '#fbbf24'], ['🙏', '#818cf8'],
     ['🌦️', '#7dd3fc'], ['⛺', '#86efac'], ['🤷', '#fca5a5'], ['🎲', '#a78bfa'], ['✉️', '#fde047'],
-    ['🧾', '#cbd5e1'], ['🫔', '#facc15'], ['👴', '#d6d3d1'], ['⌛', '#fdba74'], ['🐑', '#e9d5ff']];
+    ['🧾', '#cbd5e1'], ['🫔', '#facc15'], ['👴', '#d6d3d1'], ['⌛', '#fdba74'], ['🐑', '#e9d5ff'],
+    ['📝', '#fbbf24'], ['🔑', '#fb7185'], ['☂️', '#34d399'], ['🍔', '#38bdf8'], ['🚌', '#a78bfa'],
+    ['💭', '#fb923c'], ['👓', '#f472b6'], ['🏪', '#2dd4bf'], ['🦺', '#818cf8'], ['🧽', '#a3e635'],
+    ['🦁', '#c084fc'], ['⚽', '#fbbf24'], ['👍', '#fb7185'], ['🕯️', '#34d399'], ['🎼', '#38bdf8'],
+    ['↔️', '#a78bfa'], ['💊', '#fb923c'], ['🚦', '#f472b6'], ['👷', '#2dd4bf'], ['🍽️', '#818cf8'],
+    ['🌳', '#a3e635'], ['☎️', '#c084fc'], ['📆', '#fbbf24'], ['💳', '#fb7185'], ['✝️', '#34d399'],
+    ['💐', '#38bdf8'], ['🐭', '#a78bfa'], ['🌐', '#fb923c'], ['🏨', '#f472b6'], ['🌍', '#2dd4bf'],
+    ['🖍️', '#818cf8'], ['🤗', '#a3e635'], ['🔤', '#c084fc']];
   const unitMeta = (ui) => { const m = UNIT_META[ui % UNIT_META.length]; return { icon: m[0], color: m[1] }; };
   const SMOKE = new URLSearchParams(location.search).get('smoke') === '1';
   if (SMOKE) document.documentElement.classList.add('still'); // hidden test window can't run CSS animations
@@ -1110,6 +1117,48 @@
     input.focus();
   }
 
+  // ---------- Rules of thumb ----------
+  const RULES = window.VAMOS_RULES || [];
+  const RULE_GROUPS = { words: 'Words', grammar: 'Grammar' };
+  let rulesQuery = ''; let rulesFilter = 'all';
+  function renderRules() {
+    quiz = null;
+    setScreen('rulesBtn', renderRules);
+    const list = h('div', { class: 'rules-list', id: 'rulesList' });
+    const status = h('p', { class: 'note', role: 'status' });
+    const draw = () => {
+      const q = stripAccents(rulesQuery.trim().toLowerCase());
+      const hits = RULES.map((r, i) => [r, i]).filter(([r]) => (rulesFilter === 'all' || r.group === rulesFilter)
+        && (!q || stripAccents([r.title, r.rule, r.watch || '', ...r.examples.flat()].join(' ').toLowerCase()).includes(q)));
+      list.replaceChildren(...hits.map(([r, i]) => h('details', { class: 'card rule', id: `rule-${i}`, open: q ? true : null },
+        h('summary', {}, h('span', { class: 'rule-tag' }, RULE_GROUPS[r.group]), h('span', { class: 'sr-only' }, ': '), h('span', { class: 'rule-title' }, r.title)),
+        h('p', { class: 'rule-text' }, r.rule),
+        h('ul', { class: 'vocab rule-ex', 'aria-label': 'Examples' }, r.examples.map(([es, en]) =>
+          h('li', {}, speakBtn(es), h('div', {}, h('div', { lang: 'es' }, h('b', {}, es)), h('div', { class: 'en' }, en))))),
+        r.watch ? h('p', { class: 'rule-watch' }, h('b', {}, 'Watch out: '), r.watch) : null)));
+      status.textContent = `${hits.length} ${hits.length === 1 ? 'rule' : 'rules'}`;
+      if (!hits.length) list.append(h('p', { class: 'note' }, 'No rules match. Try another word, in Spanish or English.'));
+    };
+    let t = null;
+    const input = h('input', { type: 'search', id: 'rulesSearch', class: 'answer-input dict-search', value: rulesQuery, placeholder: 'Search the rules…', autocomplete: 'off', spellcheck: 'false',
+      oninput: (e) => { rulesQuery = e.target.value; clearTimeout(t); t = setTimeout(draw, 120); } });
+    const counts = { all: RULES.length, words: RULES.filter((r) => r.group === 'words').length, grammar: RULES.filter((r) => r.group === 'grammar').length };
+    const filter = h('fieldset', { class: 'seg dict-filter' }, h('legend', { class: 'sr-only' }, 'Show'),
+      [['all', 'All'], ['words', 'Words'], ['grammar', 'Grammar']].map(([v, label]) =>
+        h('label', {}, h('input', { type: 'radio', name: 'rulesFilter', value: v, checked: rulesFilter === v, onchange: () => { rulesFilter = v; draw(); } }), `${label} (${counts[v]})`)));
+    const setAll = (open) => list.querySelectorAll('details').forEach((d) => { d.open = open; });
+    main.replaceChildren(h('div', { class: 'wrap' },
+      h('div', { class: 'page-head' }, h('span', { class: 'unit-ico', 'aria-hidden': 'true' }, '👍'), h('h1', { style: 'margin:0' }, 'Rules of Thumb')),
+      h('p', { class: 'note' }, 'Short rules that work most of the time, for words and for grammar. Open a rule to see examples you can listen to, and the usual exception to watch out for.'),
+      h('label', { for: 'rulesSearch', class: 'sr-only' }, 'Search the rules'), input, filter,
+      h('div', { class: 'story-tools' },
+        h('button', { type: 'button', class: 'btn ghost small', onclick: () => setAll(true) }, 'Open all'),
+        h('button', { type: 'button', class: 'btn ghost small', onclick: () => setAll(false) }, 'Close all')),
+      status, list));
+    draw();
+    main.focus();
+  }
+
   // ---------- Achievements ----------
   const done = () => LEVELS.filter((l) => stars(l.id) > 0).length;
   // Counters used by the badges; "n" lets locked badges show progress (e.g. 34 / 200).
@@ -1334,6 +1383,7 @@
     $('#statsBtn').addEventListener('click', leave(renderStatsPage));
     $('#storiesBtn').addEventListener('click', leave(renderStories));
     $('#wordsBtn').addEventListener('click', leave(renderWords));
+    $('#rulesBtn').addEventListener('click', leave(renderRules));
     wireSettings();
     if ('speechSynthesis' in window) { speechSynthesis.onvoiceschanged = loadVoices; loadVoices(); }
     renderHome();
@@ -1341,7 +1391,7 @@
 
   // Test hooks for the automated smoke test only.
   if (new URLSearchParams(location.search).get('smoke') === '1') {
-    window.__vamos = { UNITS, speakSeq, stopSpeech, openTestOut, startTestOut, isUnlocked,
+    window.__vamos = { UNITS, RULES, renderRules, speakSeq, stopSpeech, openTestOut, startTestOut, isUnlocked,
       AUDIO, canSay, applyTheme, wordOfDay, activityCalendar, renderWords, renderFlashcards, confettiForTest: () => confetti(), renderQuestionForTest: () => renderQuestion(), LEVELS, BADGES, STORIES, renderStories, openStory, startStoryQuiz, startReview, renderGym, startGym, renderStatsPage, dueItems, get state() { return state; }, get quiz() { return quiz; }, openLevel, startQuiz, renderHome,
       // Answer the current question correctly (or wrongly), then press Continue.
       answer(correct) {

@@ -54,7 +54,7 @@ window.VAMOS_UNITS.push(
     desc: 'Asking for clarification, interrupting politely, showing interest, hedging, and saying goodbye.',
     levels: [
       { title: 'Say that again?', tip: '"¿Qué quiere decir?" = what does that mean? (literally "what does it want to say?").',
-        items: [['¿perdón?', 'sorry? (what?)'], ['¿qué quiere decir?', 'what does that mean?'], ['¿me lo explicas otra vez?', 'can you explain it again?'], ['no te escuché', 'I didn\'t hear you'], ['¿lo dices en serio?', 'are you serious?'], ['¿cómo dijiste?', 'what did you say?'], ['¿me entiendes?', 'do you understand me?'], ['creo que no te entendí', 'I don\'t think I understood you']] },
+        items: [['¿cómo dijiste?', 'what did you say?'], ['¿qué quiere decir?', 'what does that mean?'], ['¿me lo explicas otra vez?', 'can you explain it again?'], ['no te escuché', 'I didn\'t hear you'], ['¿lo dices en serio?', 'are you serious?'], ['¿me lo repites?', 'can you repeat it for me?'], ['¿me entiendes?', 'do you understand me?'], ['creo que no te entendí', 'I don\'t think I understood you']] },
       { title: 'Taking turns', tip: '"Por cierto" = by the way. "Volviendo al tema" = getting back to the topic.',
         items: [['perdón que te interrumpa', 'sorry to interrupt'], ['déjame terminar', 'let me finish'], ['¿puedo decir algo?', 'can I say something?'], ['como te decía', 'as I was saying'], ['volviendo al tema', 'getting back to the topic'], ['antes de que se me olvide', 'before I forget'], ['por cierto', 'by the way'], ['a propósito', 'incidentally'], ['cambiando de tema', 'changing the subject']] },
       { title: 'Showing interest', tip: '"¡No me digas!" (don\'t tell me!) = you don\'t say!',

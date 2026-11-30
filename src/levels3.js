@@ -150,7 +150,7 @@ window.VAMOS_UNITS.push(
     desc: 'Filler words, Mexican slang, words from other countries, small talk, and idioms.',
     levels: [
       { title: 'Filler words', tip: 'Native speakers fill pauses with "pues", "este...", "o sea" and "bueno". Using them makes you sound natural.',
-        items: [['pues', 'well...'], ['bueno', 'okay then'], ['o sea', 'I mean'], ['a ver', 'let\'s have a look'], ['este...', 'um...'], ['¿verdad?', 'right?'], ['¿sabes?', 'you know?'], ['en fin', 'anyway'], ['la verdad', 'honestly'], ['fíjate que', 'guess what']] },
+        items: [['pues', 'well...'], ['pues bueno', 'well, okay then'], ['o sea', 'I mean'], ['a ver', 'let\'s have a look'], ['este...', 'um...'], ['¿verdad?', 'right?'], ['¿sabes?', 'you know?'], ['en fin', 'anyway'], ['la verdad', 'honestly'], ['fíjate que', 'guess what']] },
       { title: 'Mexican slang', tip: '"Mande" is a polite Mexican way to say "pardon?" or "yes?" when someone calls you.',
         items: [['¿neta?', 'really? (Mexico)'], ['¡órale!', 'wow! / okay! (Mexico)'], ['¡aguas!', 'watch out! (Mexico)'], ['chido', 'cool (Mexico)'], ['¡no manches!', 'no way! (Mexico)'], ['¡ándale!', 'come on, hurry! (Mexico)'], ['¡híjole!', 'oh man! (Mexico)'], ['mande', 'pardon? (Mexico)'], ['está padrísimo', 'it\'s awesome (Mexico)'], ['no hay bronca', 'no problem (Mexico)']] },
       { title: 'Around the Spanish world', tip: 'Every country has its own flavor: "vale" in Spain, "chévere" in the Caribbean, "che" in Argentina.',

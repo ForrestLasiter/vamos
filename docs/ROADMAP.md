@@ -101,3 +101,8 @@
 ## Later ideas
 - Speaking practice (microphone).
 - In-app updater — deferred (2026-11-26) until the app is finished. The code repo is private, so updates will need a public releases-only repo or another host; decide then.
+
+## v0.17.0 — done (2026-11-29)
+- **1,000 levels**: units 121–153 (levels13–15.js, 197 lessons, 1,681 phrases) and stories 121–153 (stories12.js).
+- **No repeats**: the cross-level check now ignores capitals and punctuation; 25 near-repeats in older units were replaced.
+- **Rules of Thumb** (src/rules.js): 18 word rules + 20 grammar rules with recorded examples, search and Words/Grammar filter. Validator checks their shape and audio.

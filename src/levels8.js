@@ -70,7 +70,7 @@ window.VAMOS_UNITS.push(
       { title: 'Staying calm', tip: '"Cálmate" = calm down (to a friend). "Cálmese" is the polite form.',
         items: [['cálmate', 'calm down'], ['respira hondo', 'take a deep breath'], ['ya viene la ayuda', 'help is on the way'], ['quédate conmigo', 'stay with me'], ['estoy aquí contigo', 'I\'m here with you'], ['¿puedes oírme?', 'can you hear me?'], ['aguanta', 'hang in there'], ['ya pasó', 'it\'s over now'], ['no te muevas', 'don\'t move']] },
       { title: 'Being prepared', tip: '"Estar preparado" = to be prepared. "Por si acaso" = just in case.',
-        items: [['estar preparado', 'to be prepared'], ['por si acaso', 'just in case'], ['el plan de emergencia', 'the emergency plan'], ['el punto de encuentro', 'the meeting point'], ['las pilas', 'the batteries'], ['el generador', 'the generator'], ['la comida enlatada', 'canned food'], ['el radio de pilas', 'the battery radio'], ['cargar el celular', 'to charge the cell phone']] },
+        items: [['estar preparado', 'to be prepared'], ['por las dudas', 'just to be safe'], ['el plan de emergencia', 'the emergency plan'], ['el punto de encuentro', 'the meeting point'], ['las pilas', 'the batteries'], ['el generador', 'the generator'], ['la comida enlatada', 'canned food'], ['el radio de pilas', 'the battery radio'], ['cargar el celular', 'to charge the cell phone']] },
     ],
   },
   {

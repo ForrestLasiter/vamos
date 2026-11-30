@@ -422,3 +422,17 @@ input[type=range] { accent-color: var(--accent); }
 .day.today { outline: 2px solid var(--text); outline-offset: 1px; }
 .cal-key { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; }
 .cal-key .day { width: 12px; height: 12px; }
+
+/* ---------- Rules of thumb ---------- */
+.rules-list { display: grid; gap: 12px; margin-top: 8px; }
+.rule { padding: 0; }
+.rule summary { cursor: pointer; padding: 16px 22px; display: flex; align-items: center; gap: 12px; font-weight: 650; font-size: 18px; list-style: none; border-radius: var(--radius); }
+.rule summary::-webkit-details-marker { display: none; }
+.rule summary::after { content: '▾'; margin-left: auto; color: var(--muted); transition: transform .15s; }
+.rule[open] summary::after { transform: rotate(180deg); }
+.rule summary:hover { background: var(--panel2); }
+.rule-tag { flex: none; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; padding: 3px 9px; border-radius: 99px; background: var(--panel2); color: var(--accent); border: 1px solid var(--line); }
+.rule-text { margin: 0 22px 4px; }
+.rule-ex { margin: 10px 22px 14px; }
+.rule-watch { margin: 0 22px 20px; padding: 10px 14px; border-left: 4px solid var(--accent); background: var(--panel2); border-radius: 10px; font-size: 16px; }
+@media (prefers-reduced-motion: reduce) { .rule summary::after { transition: none; } }

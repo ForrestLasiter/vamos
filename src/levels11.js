@@ -154,7 +154,7 @@ window.VAMOS_UNITS.push(
       { title: 'Don\'t do it!', tip: 'In a no-command, the pronoun goes BEFORE the verb: "No lo hagas" = don\'t do it.',
         items: [['no lo hagas', 'don\'t do it'], ['no lo compres', 'don\'t buy it'], ['no la abras', 'don\'t open it'], ['no me llames', 'don\'t call me'], ['no lo toques', 'don\'t touch it'], ['no los molestes', 'don\'t bother them'], ['no me mires así', 'don\'t look at me like that'], ['no la pierdas', 'don\'t lose it'], ['no lo tires', 'don\'t throw it away'], ['no nos esperes', 'don\'t wait for us']] },
       { title: 'Reflexive commands', tip: '"Siéntate" = sit down. "No te sientes" = don\'t sit down.',
-        items: [['siéntate', 'sit down'], ['levántate', 'get up'], ['cállate', 'be quiet'], ['acuéstate', 'lie down (go to bed)'], ['vístete', 'get dressed'], ['apúrate', 'hurry up'], ['no te preocupes tanto', 'don\'t worry so much'], ['no te vayas', 'don\'t leave'], ['no te enojes', 'don\'t get mad']] },
+        items: [['toma asiento', 'take a seat'], ['levántate', 'get up'], ['cállate', 'be quiet'], ['acuéstate', 'lie down (go to bed)'], ['vístete', 'get dressed'], ['apúrate', 'hurry up'], ['no te preocupes tanto', 'don\'t worry so much'], ['no te vayas', 'don\'t leave'], ['no te enojes', 'don\'t get mad']] },
       { title: 'Give it to me', tip: 'Two pronouns: "me" comes first, then "lo": "dámelo" = give it to me.',
         items: [['pásamela', 'pass it to me'], ['préstamelo', 'lend it to me'], ['enséñamelo', 'show it to me'], ['explícamelo otra vez', 'explain it to me again'], ['no me lo digas', 'don\'t tell me'], ['no me la quites', 'don\'t take it from me'], ['tráemelos', 'bring them to me'], ['cuéntamelo todo', 'tell me all about it'], ['léemelo', 'read it to me']] },
       { title: 'Formal commands', tip: 'With "usted", the pronoun still sticks on: "Siéntese" = please sit down.',
@@ -178,7 +178,7 @@ window.VAMOS_UNITS.push(
       { title: 'Talking about faith', tip: '"Dar testimonio" = to share your testimony.',
         items: [['mi testimonio', 'my testimony'], ['conocí a Cristo', 'I came to know Christ'], ['mi fe', 'my faith'], ['Dios cambió mi vida', 'God changed my life'], ['¿vas a alguna iglesia?', 'do you go to a church?'], ['te invito a la iglesia', 'I invite you to church'], ['Dios tiene un plan', 'God has a plan'], ['en los tiempos de Dios', 'in God\'s timing'], ['confía en Dios', 'trust in God']] },
       { title: 'Blessings', tip: '"Dios te bendiga" = God bless you. A very common goodbye!',
-        items: [['Dios te bendiga', 'God bless you'], ['bendiciones', 'blessings'], ['que Dios te acompañe', 'may God be with you'], ['estás en mis oraciones', 'you\'re in my prayers'], ['gracias a Dios por ti', 'thank God for you'], ['primeramente Dios', 'God willing (first of all, God)'], ['la paz de Dios', 'the peace of God'], ['que el Señor te guarde', 'the Lord keep you'], ['bendecido y prosperado', 'blessed and prospered']] },
+        items: [['que Dios te acompañe', 'may God be with you'], ['bendiciones', 'blessings'], ['ve con Dios', 'go with God'], ['estás en mis oraciones', 'you\'re in my prayers'], ['gracias a Dios por ti', 'thank God for you'], ['primeramente Dios', 'God willing (first of all, God)'], ['la paz de Dios', 'the peace of God'], ['que el Señor te guarde', 'the Lord keep you'], ['bendecido y prosperado', 'blessed and prospered']] },
     ],
   },
 );
